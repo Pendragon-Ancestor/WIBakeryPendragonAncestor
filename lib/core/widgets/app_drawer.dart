@@ -136,6 +136,11 @@ class AppDrawer extends StatelessWidget {
           // Menu sekunder -> named route
           // ---------------------------------------------------------------
           _DrawerItem(
+            icon: Icons.inventory_outlined,
+            label: 'Katalog JSON (Tugas P9)',
+            onTap: () => _goToRoute(context, AppRouter.catalogJson),
+          ),
+          _DrawerItem(
             icon: Icons.info_outline,
             label: 'Tentang Aplikasi',
             onTap: () => _goToRoute(context, AppRouter.about),

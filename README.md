@@ -1,13 +1,14 @@
 # 🥖 WIB Bakery — Aplikasi Pemesanan Roti & Kue (Flutter)
 
-> **Proyek Mata Kuliah Pemrograman Mobile — Pertemuan 8**
-> Topik: **Navigasi Lanjutan — Named Route, Drawer, Tab, dan Bottom Navigation**
+> **Proyek Mata Kuliah Pemrograman Mobile — Pertemuan 9**
+> Topik: **Pengelolaan Data Asset — JSON, Model Data, dan Proses Asinkron**
 > Program Studi Teknik Informatika · Universitas Esa Unggul · Kelompok 1
-> Repositori: `Pendragon-Ancestor/WIBakeryPendragonAncestorPertemuan4`
+> Repositori: `Pendragon-Ancestor/WIBakeryPendragonAncestor`
 
 Aplikasi mobile pemesanan roti & kue dengan dua peran pengguna (**customer** dan **admin**),
-penyimpanan lokal **SQLite (offline-first)**, state management **Provider**, dan navigasi
-terpusat berbasis **named route**.
+penyimpanan lokal **SQLite (offline-first)**, state management **Provider**, navigasi
+terpusat berbasis **named route**, serta **katalog berbasis data JSON asset** yang dimuat
+secara asinkron dengan `rootBundle` dan ditampilkan lewat `FutureBuilder`.
 
 ---
 
@@ -15,19 +16,20 @@ terpusat berbasis **named route**.
 
 1. [Ringkasan Proyek](#1-ringkasan-proyek)
 2. [Status Verifikasi (Hasil Eksekusi Nyata)](#2-status-verifikasi-hasil-eksekusi-nyata)
-3. [Apa yang Baru di Versi Ini (Pertemuan 8)](#3-apa-yang-baru-di-versi-ini-pertemuan-8)
-4. [Peta Route Lengkap](#4-peta-route-lengkap)
-5. [Diagram Alur Navigasi](#5-diagram-alur-navigasi)
-6. [Arsitektur & Struktur Folder](#6-arsitektur--struktur-folder)
-7. [Fitur Aplikasi](#7-fitur-aplikasi)
-8. [Basis Data (SQLite)](#8-basis-data-sqlite)
-9. [State Management & Model Data](#9-state-management--model-data)
-10. [Spesifikasi Menjalankan Proyek](#10-spesifikasi-menjalankan-proyek)
-11. [Akun Demo](#11-akun-demo)
-12. [Catatan Teknis & Known Issues](#12-catatan-teknis--known-issues)
-13. [Troubleshooting](#13-troubleshooting)
-14. [Checklist Rubrik & Skenario Uji](#14-checklist-rubrik--skenario-uji)
-15. [Rencana Pengembangan](#15-rencana-pengembangan)
+3. [Apa yang Baru di Pertemuan 9 (JSON, Model Data, Proses Asinkron)](#3-apa-yang-baru-di-pertemuan-9-json-model-data-proses-asinkron)
+4. [Apa yang Baru di Pertemuan 8 (Navigasi Lanjutan)](#4-apa-yang-baru-di-pertemuan-8-navigasi-lanjutan)
+5. [Peta Route Lengkap](#5-peta-route-lengkap)
+6. [Diagram Alur Navigasi](#6-diagram-alur-navigasi)
+7. [Arsitektur & Struktur Folder](#7-arsitektur--struktur-folder)
+8. [Fitur Aplikasi](#8-fitur-aplikasi)
+9. [Basis Data (SQLite)](#9-basis-data-sqlite)
+10. [State Management & Model Data](#10-state-management--model-data)
+11. [Spesifikasi Menjalankan Proyek](#11-spesifikasi-menjalankan-proyek)
+12. [Akun Demo](#12-akun-demo)
+13. [Catatan Teknis & Known Issues](#13-catatan-teknis--known-issues)
+14. [Troubleshooting](#14-troubleshooting)
+15. [Checklist Rubrik & Skenario Uji](#15-checklist-rubrik--skenario-uji)
+16. [Rencana Pengembangan](#16-rencana-pengembangan)
 
 ---
 
@@ -45,21 +47,22 @@ terpusat berbasis **named route**.
 | Autentikasi | Login lokal, password di-hash **SHA-256** (`crypto`) |
 | Peran pengguna | `customer` dan `admin` (satu tabel `users`, kolom `role`) |
 | Navigasi | **Named route terpusat** (`AppRouter`) + `BottomNavigationBar` + `Drawer` |
-| Platform terkonfigurasi | Android (folder `android/`); web/desktop belum di-*generate* |
+| Platform terkonfigurasi | Android (folder `android/`) + Web (folder `web/`, belum fungsional) |
 
 ### Skala kode
 
 | Metrik | Jumlah |
 |---|---|
-| File Dart di `lib/` | **41 file** |
-| Total baris kode Dart | **± 10.528 baris** |
-| Layar | 13 file `*_screen.dart` + 4 tab admin = **17 halaman** |
+| File Dart di `lib/` | **43 file** |
+| Total baris kode Dart | **± 11.146 baris** |
+| Layar | 14 file `*_screen.dart` + 4 tab admin = **18 halaman** |
 | Provider | 5 (`Auth`, `Product`, `Cart`, `Order`, `Promo`) |
-| Model | 7 (`User`, `Product`, `Cart`, `Order`, `Promo`, `Address`, `Category`) |
+| Model | 8 (`User`, `Product`, `ProductJsonModel`, `Cart`, `Order`, `Promo`, `Address`, `Category`) |
 | Repository | 3 (`User`, `Product`, `Order` — sisanya query langsung di provider) |
 | Tabel database | **15 tabel** |
-| Named route | **9 route** (8 statis + 1 dinamis) |
-| Aset gambar | 10 file JPG (± 770 KB) |
+| Named route | **10 route** (9 statis + 1 dinamis) |
+| Aset | 10 JPG (± 770 KB) + **1 dataset JSON** (`assets/data/products.json`, 8 item) |
+| Platform | **Android** (utama) + **Web** (hasil *generate*, belum fungsional — `sqflite` tidak mendukung web) |
 
 ---
 
@@ -70,9 +73,10 @@ Semua angka di bawah adalah hasil menjalankan perintah pada mesin pengembang
 
 | Pemeriksaan | Perintah | Hasil |
 |---|---|---|
-| Analisis statis | `flutter analyze` | **0 error**, 124 *info/warning* (mayoritas API deprecated di Flutter 3.50) |
+| Analisis statis | `flutter analyze` | **0 error**, 3 *warning*, 136 *info* (139 temuan; mayoritas API deprecated di Flutter 3.50) |
 | Widget test | `flutter test` | **1 test lulus** (`WIB Bakery App smoke test`) |
-| Build Android | `flutter build apk --debug` | **Sukses** (`√ Built`, ~24 detik pada build inkremental) → `build/app/outputs/flutter-apk/app-debug.apk` (± 186 MB, debug) |
+| Build Android | `flutter build apk --debug` | **Sukses** (`√ Built`, ± 38 detik pada build inkremental setelah perubahan aset) → `build/app/outputs/flutter-apk/app-debug.apk` (debug) |
+| Uji jalan di perangkat | `adb install -r` + emulator **Pixel 10 Pro** (Android API 37) | **Sukses** — halaman `/catalog-json` menampilkan **"Total 8 produk ditemukan"**; 5 screenshot terlampir di [`docs/screenshots/`](docs/screenshots/) |
 | Dependensi | `flutter pub get` | Resolve normal, `pubspec.lock` tersedia |
 | Toolchain | `flutter doctor` | Android SDK 36.0.0 ✔, Chrome ✔, Visual Studio ✖ (tidak diperlukan) |
 
@@ -82,7 +86,261 @@ Semua angka di bawah adalah hasil menjalankan perintah pada mesin pengembang
 
 ---
 
-## 3. Apa yang Baru di Versi Ini (Pertemuan 8)
+## 3. Apa yang Baru di Pertemuan 9 (JSON, Model Data, Proses Asinkron)
+
+Pertemuan 9 memindahkan **sumber data katalog** keluar dari kode tampilan. Halaman baru
+`/catalog-json` membaca dataset dari berkas JSON di folder asset, mengurainya menjadi objek
+Dart bertipe jelas, lalu menampilkannya lewat `FutureBuilder` yang menangani empat kondisi:
+memuat, berhasil, kosong, dan gagal.
+
+Empat lapisan yang terlibat:
+
+```
+Lapisan tampilan    CatalogJsonScreen  +  FutureBuilder
+Lapisan state       initState()  →  _productsFuture = _loadProductsFromAsset()
+Lapisan akses data  rootBundle.loadString()  +  json.decode()
+Lapisan sumber      assets/data/products.json  (terdaftar di pubspec.yaml)
+         ↕ model    ProductJsonModel.fromJson / toJson   →   ProductListJson
+```
+
+Halaman ini **berdiri sendiri**: tidak memakai `ProductProvider` maupun tabel SQLite,
+sehingga cocok sebagai demonstrasi pemisahan data dari tampilan. Data produk yang dipakai
+fitur lain (Menu Bakery, keranjang, admin) tetap berasal dari SQLite.
+
+### 3.1 Ringkasan perubahan per file
+
+| File | Status | Isi perubahan |
+|---|---|---|
+| `assets/data/products.json` | **BARU** (84 baris) | Dataset katalog: 1 kunci `data` berisi **8 item**, tiap item punya 8 atribut seragam |
+| `lib/core/models/product_json_model.dart` | **BARU** (91 baris) | `ProductJsonModel` (8 field `final`, `fromJson`, `toJson`, getter `formattedPrice` & `ratingStars`) + pembungkus `ProductListJson` |
+| `lib/features/catalog/screens/catalog_json_screen.dart` | **BARU** (519 baris) | `StatefulWidget`: future dibuat di `initState`, `rootBundle.loadString` + `json.decode`, `FutureBuilder` 4 kondisi, kartu produk, *bottom sheet* detail |
+| `pubspec.yaml` | Diubah | Menambahkan `assets/data/products.json` pada bagian `flutter: assets:` |
+| `lib/app/router.dart` | Diubah | Konstanta `catalogJson = '/catalog-json'` + entri `catalogJson: (_) => const CatalogJsonScreen()` pada peta `routes` |
+| `lib/core/widgets/app_drawer.dart` | Diubah | Menu baru **"Katalog JSON (Tugas P9)"** (`Icons.inventory_outlined`) |
+| `web/` | **BARU** (platform) | Hasil `flutter create --platforms=web .`; aplikasi belum bisa jalan di web karena `sqflite` butuh adapter |
+
+### 3.2 Format dataset JSON
+
+Berkas memakai **JSON berlapis**: satu kunci `data` berisi daftar objek produk. Semua item
+memiliki atribut yang sama, dan penamaan kunci ditulis huruf kecil agar identik dengan
+properti model Dart (perbedaan penulisan akan membuat nilai terbaca `null`).
+
+```json
+{
+  "data": [
+    {
+      "id": 1,
+      "name": "Almond Croissant",
+      "description": "Croissant renyah dengan isian almond cream dan taburan almond slice panggang",
+      "price": 25000,
+      "image": "assets/images/almond_croissant.jpg",
+      "category": "Pastry",
+      "rating": 4.8,
+      "sold": 145
+    }
+  ]
+}
+```
+
+| Atribut | Tipe JSON | Tipe Dart | Keterangan |
+|---|---|---|---|
+| `id` | number | `int` | Identitas unik produk |
+| `name` | string | `String` | Nama produk |
+| `description` | string | `String` | Deskripsi singkat |
+| `price` | number | `double` | Harga satuan (rupiah) |
+| `image` | string | `String` | Path gambar di `assets/images/` |
+| `category` | string | `String` | Roti · Kue · Pastry · Minuman |
+| `rating` | number | `double` | Nilai ulasan 0–5 |
+| `sold` | number | `int` | Jumlah unit terjual |
+
+Delapan item pada dataset: Almond Croissant (25.000), Sourdough Bread (35.000),
+Cinnamon Roll (20.000), Brownies Cokelat (30.000), Roti Sisir Mentega (18.000),
+Kue Lumpur (15.000), Matcha Latte (28.000), Kopi Susu Gula Aren (22.000).
+
+Pendaftaran aset pada `pubspec.yaml` — indentasi YAML harus tepat, kalau tidak berkas
+tidak ikut ter-*bundle*:
+
+```yaml
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/images/
+    - assets/icons/
+    - assets/data/products.json
+```
+
+### 3.3 Model data Dart (`fromJson` & `toJson`)
+
+Hasil `json.decode` berupa `Map<String, dynamic>` tanpa jaminan tipe, sehingga kesalahan
+nama kunci baru ketahuan saat *runtime*. Kelas model mengubahnya menjadi objek bertipe jelas:
+
+```dart
+class ProductJsonModel {
+  final int id;
+  final String name;
+  final String description;
+  final double price;
+  final String image;
+  final String category;
+  final double rating;
+  final int sold;
+
+  const ProductJsonModel({
+    required this.id, required this.name, required this.description,
+    required this.price, required this.image, required this.category,
+    required this.rating, required this.sold,
+  });
+
+  factory ProductJsonModel.fromJson(Map<String, dynamic> json) {
+    return ProductJsonModel(
+      id: json['id'] as int,
+      name: json['name'] as String,
+      description: json['description'] as String,
+      price: (json['price'] as num).toDouble(),   // JSON int tetap aman
+      image: json['image'] as String,
+      category: json['category'] as String,
+      rating: (json['rating'] as num).toDouble(),
+      sold: json['sold'] as int,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id, 'name': name, 'description': description, 'price': price,
+        'image': image, 'category': category, 'rating': rating, 'sold': sold,
+      };
+}
+```
+
+Karena JSON berbentuk berlapis, daftar item dibungkus kelas koleksi:
+
+```dart
+class ProductListJson {
+  final List<ProductJsonModel> data;
+  const ProductListJson({required this.data});
+
+  factory ProductListJson.fromJson(Map<String, dynamic> json) {
+    final dataList = json['data'] as List;
+    return ProductListJson(
+      data: dataList
+          .map((item) => ProductJsonModel.fromJson(item as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'data': data.map((product) => product.toJson()).toList(),
+      };
+}
+```
+
+### 3.4 Pemuatan asinkron dengan `rootBundle`
+
+Future dibuat **satu kali di `initState`**, bukan di `build()`. Kalau diletakkan di `build`,
+setiap pembangunan ulang antarmuka akan memicu pembacaan berkas lagi.
+
+```dart
+class _CatalogJsonScreenState extends State<CatalogJsonScreen> {
+  late Future<List<ProductJsonModel>> _productsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _productsFuture = _loadProductsFromAsset();
+  }
+
+  Future<List<ProductJsonModel>> _loadProductsFromAsset() async {
+    try {
+      final String jsonString =
+          await rootBundle.loadString('assets/data/products.json');
+      final Map<String, dynamic> jsonData = json.decode(jsonString);
+      return ProductListJson.fromJson(jsonData).data;
+    } catch (e) {
+      throw Exception('Gagal memuat data produk: $e');
+    }
+  }
+```
+
+`async` membuat fungsi mengembalikan `Future`, `await` menangguhkan eksekusi di dalam fungsi
+tanpa memblokir utas antarmuka, dan `try/catch` menerjemahkan kegagalan baca berkas menjadi
+`Exception` yang nanti ditangkap `FutureBuilder`.
+
+### 3.5 `FutureBuilder` dan empat kondisi
+
+```dart
+body: FutureBuilder<List<ProductJsonModel>>(
+  future: _productsFuture,
+  builder: (context, snapshot) {
+    if (snapshot.connectionState == ConnectionState.waiting) {
+      return _buildLoadingState();                                  // memuat
+    }
+    if (snapshot.hasError) {
+      return _buildErrorState(snapshot.error.toString());            // gagal
+    }
+    if (!snapshot.hasData || snapshot.data!.isEmpty) {
+      return _buildEmptyState();                                     // kosong
+    }
+    return _buildSuccessState(snapshot.data!);                       // berhasil
+  },
+),
+```
+
+| Kondisi | Pemicu | Yang tampil |
+|---|---|---|
+| **Memuat** | `connectionState == waiting` | `CircularProgressIndicator`, teks "Memuat data produk...", keterangan `rootBundle.loadString()` |
+| **Berhasil** | snapshot punya data & tidak kosong | Panel "Data berhasil dimuat dari JSON — Total 8 produk ditemukan" + `ListView.builder` kartu produk |
+| **Kosong** | data tersedia tetapi daftar kosong | Ikon kotak kosong, judul "Data Produk Kosong", keterangan pendukung |
+| **Gagal** | `snapshot.hasError` | Ikon peringatan, "Gagal Memuat Data", pesan `Exception`, tombol **Coba Lagi** (`setState` membuat future baru) |
+
+Kartu produk memakai `Image.asset(product.image, errorBuilder: ...)` sehingga gambar yang
+hilang menampilkan ikon pengganti, bukan kotak merah. Tap kartu membuka *bottom sheet*
+berisi nama, deskripsi, harga, rating, dan jumlah terjual.
+
+### 3.6 Hasil pengujian & bukti tangkapan layar
+
+| # | Skenario | Perlakuan | Hasil |
+|---|---|---|---|
+| 1 | Navigasi ke halaman katalog | Drawer → "Katalog JSON (Tugas P9)" | ✅ `/catalog-json` terbuka |
+| 2 | Kondisi memuat | Amati layar segera setelah halaman dibuka | ✅ Indikator pemuatan tampil |
+| 3 | Kondisi berhasil | Tunggu pemuatan selesai | ✅ "Total 8 produk ditemukan" + daftar produk |
+| 4 | Kondisi kosong | Isi `products.json` dengan `{"data": []}` lalu build ulang | ✅ "Data Produk Kosong" tampil |
+| 5 | Kondisi gagal | Ubah path asset menjadi berkas yang tidak ada | ✅ "Gagal Memuat Data" + tombol Coba Lagi |
+
+Skenario 4 dan 5 adalah **simulasi sengaja**: dataset dikosongkan dan nama berkas asset
+diubah, lalu keduanya dikembalikan seperti semula setelah pengujian.
+
+| Menu drawer | Kondisi memuat |
+|---|---|
+| ![Menu Katalog JSON](docs/screenshots/01_menu_katalog_json.png) | ![Kondisi memuat](docs/screenshots/02_loading.png) |
+
+| Kondisi berhasil | Kondisi kosong | Kondisi gagal |
+|---|---|---|
+| ![Berhasil](docs/screenshots/03_success.png) | ![Kosong](docs/screenshots/04_empty.png) | ![Gagal](docs/screenshots/05_error.png) |
+
+### 3.7 Pemenuhan rubrik Pertemuan 9
+
+| Komponen | Bobot | Bukti |
+|---|---|---|
+| Struktur JSON | 20% | [3.2](#32-format-dataset-json) + `assets/data/products.json` (8 item, atribut seragam) |
+| Model data (`fromJson` & `toJson`) | 25% | [3.3](#33-model-data-dart-fromjson--tojson) + `lib/core/models/product_json_model.dart` |
+| Pemuatan asinkron | 25% | [3.4](#34-pemuatan-asinkron-dengan-rootbundle) — `rootBundle` + `async/await` di `initState` |
+| Penanganan kondisi | 15% | [3.5](#35-futurebuilder-dan-empat-kondisi) + screenshot 2–5 |
+| Dokumentasi | 15% | Bagian 3 ini + `docs/screenshots/` |
+
+### 3.8 Catatan jujur tentang implementasi ini
+
+1. **Ada jeda buatan 1 detik** (`await Future.delayed(const Duration(seconds: 1))`) di
+   `_loadProductsFromAsset()` supaya kondisi *loading* terlihat pada perangkat cepat.
+   Ini **bukan** bagian logika bisnis — hapus baris tersebut untuk penggunaan nyata.
+2. **Pengambilan data dari API remote (`http`) belum diimplementasikan** karena tidak
+   termasuk ketentuan tugas Pertemuan 9 (tugas hanya mensyaratkan asset JSON lokal).
+   Pola pemeriksaan kode status HTTP (200/400/500) belum diterapkan.
+3. Sumber data katalog (JSON) dan sumber data produk fitur lain (SQLite) **masih terpisah**,
+   sehingga daftar produk di Menu Bakery bisa berbeda dengan daftar di halaman katalog.
+
+---
+
+## 4. Apa yang Baru di Pertemuan 8 (Navigasi Lanjutan)
 
 Versi ini adalah **lapisan navigasi lanjutan** di atas aplikasi katalog yang sudah ada.
 Perlu dicatat: `AppRouter` **sudah ada** sejak Pertemuan 7 (8 route, transisi *fade*, dan
@@ -90,7 +348,7 @@ Perlu dicatat: `AppRouter` **sudah ada** sejak Pertemuan 7 (8 route, transisi *f
 sendiri, melainkan **penyempurnaan + penambahan**: route `/about`, `Drawer` global,
 peta `routes`, dan penggantian *cast* paksa menjadi pemeriksaan tipe dengan halaman error.
 
-### 3.1 Ringkasan perubahan per file
+### 4.1 Ringkasan perubahan per file
 
 | File | Status | Isi perubahan |
 |---|---|---|
@@ -107,10 +365,11 @@ peta `routes`, dan penggantian *cast* paksa menjadi pemeriksaan tipe dengan hala
 | `android/settings.gradle.kts` | Diubah | AGP `9.1.0` → `9.1.1` (Gradle 9.3.1, Kotlin 2.4.0) |
 | `pubspec.lock` | Diubah | Penyesuaian versi dependensi hasil `pub get` |
 
-### 3.2 `AppRouter` — satu sumber kebenaran untuk navigasi
+### 4.2 `AppRouter` — satu sumber kebenaran untuk navigasi
 
 Seluruh nama halaman berada di satu kelas sebagai konstanta `static const`, sehingga tidak
-ada *magic string* yang tersebar. Di versi ini `AppRouter` bertambah dari 8 → **9 route**:
+ada *magic string* yang tersebar. Di Pertemuan 8 `AppRouter` bertambah dari 8 → **9 route**,
+lalu di Pertemuan 9 menjadi **10 route** dengan masuknya `/catalog-json`.
 
 ```dart
 class AppRouter {
@@ -172,7 +431,7 @@ static Route<dynamic> generateRoute(RouteSettings settings) {
 **"Kembali ke Beranda"** (`pushReplacementNamed(home)`) supaya pengguna tidak terjebak di layar kosong.
 Ini adalah penerapan prinsip *defensive navigation*.
 
-### 3.3 `main.dart` — pendaftaran route di `MaterialApp`
+### 4.3 `main.dart` — pendaftaran route di `MaterialApp`
 
 Perubahan di `main.dart` kecil tetapi menentukan: satu baris `routes: AppRouter.routes`
 ditambahkan agar peta route statis aktif. `initialRoute` dan `onGenerateRoute` sudah ada
@@ -201,7 +460,7 @@ agar skema + seed SQLite siap sebelum UI pertama tampil.
 `initialRoute: '/'` membuat aplikasi **selalu mulai dari SplashScreen**, lalu Splash yang
 menentukan tujuan berdasarkan sesi dan peran pengguna.
 
-### 3.4 `AppDrawer` — menu navigasi tersembunyi
+### 4.4 `AppDrawer` — menu navigasi tersembunyi
 
 Drawer hanya ada **satu**, yaitu milik `Scaffold` di `MainScreen` (bukan milik tiap tab).
 Isi drawer:
@@ -227,7 +486,7 @@ Detail penting:
 - Logout di drawer **tanpa dialog konfirmasi** (langsung `await logout()` lalu pindah ke `/login`) —
   berbeda dari tombol keluar di Dashboard admin yang memakai dialog konfirmasi.
 
-### 3.5 `MainScreen` — dua pola navigasi tingkat aplikasi
+### 4.5 `MainScreen` — dua pola navigasi tingkat aplikasi
 
 ```dart
 Scaffold(
@@ -251,7 +510,7 @@ Scaffold(
   `Scaffold` milik **MainScreen**. Callback `onOpenDrawer` meneruskan aksi
   `_scaffoldKey.currentState?.openDrawer()` ke bawah.
 
-### 3.6 Pengiriman data antarhalaman
+### 4.6 Pengiriman data antarhalaman
 
 | Pola | Dipakai pada | Cara |
 |---|---|---|
@@ -271,7 +530,7 @@ ProductModel? _resolveProduct(BuildContext context) {
 }
 ```
 
-### 3.7 `AboutScreen` — halaman "Tentang Aplikasi"
+### 4.7 `AboutScreen` — halaman "Tentang Aplikasi"
 
 Konten halaman `/about` (widget `ListView` dengan tiga kartu):
 
@@ -292,7 +551,7 @@ Konten halaman `/about` (widget `ListView` dengan tiga kartu):
   - `TextButton` **"Muat Ulang Menu Utama"** → `Navigator.pushNamedAndRemoveUntil(context, AppRouter.home, (route) => false)`
     (membersihkan seluruh tumpukan navigasi lalu membuka `/home`).
 
-### 3.8 Perubahan pola navigasi (sebelum → sesudah)
+### 4.8 Perubahan pola navigasi (sebelum → sesudah)
 
 | Interaksi | Sebelum (Pertemuan 7) | Sesudah (Pertemuan 8) |
 |---|---|---|
@@ -308,7 +567,7 @@ Konten halaman `/about` (widget `ListView` dengan tiga kartu):
 
 ---
 
-## 4. Peta Route Lengkap
+## 5. Peta Route Lengkap
 
 | No | Nama route | Konstanta | Widget | Argumen | Dibuka dari |
 |---|---|---|---|---|---|
@@ -321,6 +580,7 @@ Konten halaman `/about` (widget `ListView` dengan tiga kartu):
 | 7 | `/checkout` | `AppRouter.checkout` | `CheckoutScreen` | – | Tombol "Pesan Sekarang" di Keranjang |
 | 8 | `/order-detail` | `AppRouter.orderDetail` | `OrderDetailScreen` | **`int` orderId** | Kartu pesanan di Status Pesanan & tab Pesanan admin |
 | 9 | `/about` | `AppRouter.about` | `AboutScreen` | – | Drawer → "Tentang Aplikasi" |
+| 10 | `/catalog-json` | `AppRouter.catalogJson` | `CatalogJsonScreen` | – | Drawer → **"Katalog JSON (Tugas P9)"** |
 
 **Cara menambah route baru** (misal `/profile`):
 
@@ -331,7 +591,7 @@ Konten halaman `/about` (widget `ListView` dengan tiga kartu):
 
 ---
 
-## 5. Diagram Alur Navigasi
+## 6. Diagram Alur Navigasi
 
 ```
                          ┌──────────────────┐
@@ -378,11 +638,15 @@ Konten halaman `/about` (widget `ListView` dengan tiga kartu):
 
 ---
 
-## 6. Arsitektur & Struktur Folder
+## 7. Arsitektur & Struktur Folder
 
 Pola: **feature-first** (folder per fitur) dengan lapisan `screens → providers → repositories → database`.
 
 ```
+assets/
+└── data/
+    └── products.json             # ★ BARU — dataset katalog 8 item (JSON asset)
+
 lib/
 ├── main.dart                     # Bootstrap: MultiProvider + MaterialApp + AppRouter
 ├── app/
@@ -390,10 +654,10 @@ lib/
 ├── core/
 │   ├── database/
 │   │   └── database_helper.dart  # Skema 15 tabel, seed data, hashing SHA-256, singleton
-│   ├── models/                   # 7 model data (toMap/fromMap)
+│   ├── models/                   # 8 model data (7 toMap/fromMap + 1 JSON)
 │   │   ├── user_model.dart       ├── product_model.dart   ├── cart_model.dart
 │   │   ├── order_model.dart      ├── promo_model.dart     ├── address_model.dart
-│   │   └── category_model.dart
+│   │   ├── category_model.dart   └── product_json_model.dart  # ★ BARU — fromJson/toJson
 │   ├── theme/
 │   │   ├── app_colors.dart       # Palet warna (primary #D4823A, status, dsb.)
 │   │   └── app_theme.dart        # ThemeData Material 3 (fontFamily 'Poppins')
@@ -401,7 +665,8 @@ lib/
 │       ├── app_drawer.dart       # ★ BARU — Drawer global (tab + Tentang + Keluar)
 │       └── bakery_image.dart     # Pemetaan nama file gambar → asset, fallback
 └── features/
-    ├── about/screens/about_screen.dart      # ★ BARU — /about
+    ├── catalog/screens/catalog_json_screen.dart  # ★ BARU — /catalog-json (FutureBuilder)
+    ├── about/screens/about_screen.dart      # /about
     ├── auth/
     │   ├── screens/  splash_screen.dart, login_screen.dart, register_screen.dart
     │   ├── providers/auth_provider.dart
@@ -440,9 +705,9 @@ Widget (UI)  ──baca/tulis──►  Provider (ChangeNotifier)  ──►  Re
 
 ---
 
-## 7. Fitur Aplikasi
+## 8. Fitur Aplikasi
 
-### 7.1 Alur customer
+### 8.1 Alur customer
 
 | # | Layar / Fitur | Detail perilaku |
 |---|---|---|
@@ -459,7 +724,7 @@ Widget (UI)  ──baca/tulis──►  Provider (ChangeNotifier)  ──►  Re
 | 11 | **Drawer** | Navigasi 4 tab + Tentang Aplikasi + Keluar (langsung logout, tanpa dialog) |
 | 12 | **Tentang Aplikasi** (`/about`) | Deskripsi, fitur utama, info pengembang, tombol kembali/muat ulang |
 
-### 7.2 Alur admin (`/admin-home`)
+### 8.2 Alur admin (`/admin-home`)
 
 | Tab | Fitur |
 |---|---|
@@ -468,7 +733,7 @@ Widget (UI)  ──baca/tulis──►  Provider (ChangeNotifier)  ──►  Re
 | **Produk & Stok** | Daftar produk, tambah produk (nama, kategori, harga, stok, deskripsi), edit, hapus, ubah status aktif/nonaktif, update stok |
 | **Promo** | Daftar promo, tambah/edit promo (kode, nama, tipe diskon `percent`/`fixed`, nilai, min. transaksi, maks. diskon), aktif/nonaktif, hapus dengan konfirmasi |
 
-### 7.3 Aturan bisnis penting
+### 8.3 Aturan bisnis penting
 
 | Aturan | Implementasi |
 |---|---|
@@ -484,14 +749,14 @@ Widget (UI)  ──baca/tulis──►  Provider (ChangeNotifier)  ──►  Re
 
 ---
 
-## 8. Basis Data (SQLite)
+## 9. Basis Data (SQLite)
 
 - Nama file: **`wib_bakery.db`** (di direktori database aplikasi Android)
 - Versi skema: **1** (`version: 1`, hanya `onCreate` — **belum ada `onUpgrade`**)
 - `PRAGMA foreign_keys = ON` di `onConfigure`
 - Semua tabel memakai `INTEGER PRIMARY KEY AUTOINCREMENT`
 
-### 8.1 Daftar tabel (15)
+### 9.1 Daftar tabel (15)
 
 | # | Tabel | Kolom utama | Relasi |
 |---|---|---|---|
@@ -511,7 +776,7 @@ Widget (UI)  ──baca/tulis──►  Provider (ChangeNotifier)  ──►  Re
 | 14 | `review` | `review_id`, `user_id`, `product_id`, `rating` (1–5), `comment`, `created_at` | → `users`, `product` |
 | 15 | `favorite` | `favorite_id`, `user_id`, `product_id`, `created_at` (unik per user+produk) | → `users`, `product` |
 
-### 8.2 Relasi inti (ERD ringkas)
+### 9.2 Relasi inti (ERD ringkas)
 
 ```
 users 1───N user_address          category 1───N product 1───1 product_stock
@@ -526,11 +791,11 @@ users 1───N user_address          category 1───N product 1───1
 promo 1───N product_promo
 ```
 
-### 8.3 Seed data (otomatis saat database pertama kali dibuat)
+### 9.3 Seed data (otomatis saat database pertama kali dibuat)
 
 | Data | Isi |
 |---|---|
-| Pengguna | 1 admin (`admin@wibbakery.com`) + 1 customer (`fanduy@gmail.com`) — lihat [Akun Demo](#11-akun-demo) |
+| Pengguna | 1 admin (`admin@wibbakery.com`) + 1 customer (`fanduy@gmail.com`) — lihat [Akun Demo](#12-akun-demo) |
 | Alamat | 1 alamat customer: label "Rumah", Jl. Kebayoran Baru No. 12, Jakarta Selatan, 12120 |
 | Kategori (4) | Roti, Kue, Pastry, Minuman |
 | Produk (8) | Almond Croissant, Roti Sisir Mentega, Kue Lumpur Surga, Es Kopi Susu Aren, Cinnamon Roll, Sourdough Plain, Brownies Cokelat, Matcha Latte |
@@ -539,9 +804,9 @@ promo 1───N product_promo
 > ⚠️ **Penting:** kedua promo seed memiliki `end_date = 2025-12-31`. Jika tanggal perangkat
 > sudah melewati tanggal tersebut (mis. 2026), promo akan ditolak dengan pesan
 > *"Kode promo sudah kadaluarsa"*. Solusi: buat promo baru dari **Admin → Promo**
-> dengan tanggal yang valid. Detail di [Known Issues](#12-catatan-teknis--known-issues).
+> dengan tanggal yang valid. Detail di [Known Issues](#13-catatan-teknis--known-issues).
 
-### 8.4 Reset / migrasi database
+### 9.4 Reset / migrasi database
 
 Karena `DatabaseHelper` baru memakai `onCreate` (belum `onUpgrade`), perubahan skema
 **tidak otomatis** diterapkan pada instalasi lama. Untuk memulai dari nol:
@@ -559,9 +824,9 @@ Jika ingin menambah kolom/tabel di kemudian hari, naikkan `version` dan implemen
 
 ---
 
-## 9. State Management & Model Data
+## 10. State Management & Model Data
 
-### 9.1 Provider (5)
+### 10.1 Provider (5)
 
 | Provider | Tanggung jawab | Method utama |
 |---|---|---|
@@ -577,7 +842,7 @@ Kelima provider didaftarkan sebagai `ChangeNotifierProvider` biasa di `MultiProv
 `loadUserOrders(userId)`), dan layar yang memanggilnya mengambil
 `context.read<AuthProvider>().currentUser!.userId`.
 
-### 9.2 Model (7)
+### 10.2 Model (8)
 
 | Model | Field penting |
 |---|---|
@@ -588,12 +853,13 @@ Kelima provider didaftarkan sebagai `ChangeNotifierProvider` biasa di `MultiProv
 | `PromoModel` | `promoId`, `promoCode`, `promoName`, `discountType`, `discountValue`, `minTransaction`, `maxDiscount`, `startDate`, `endDate`, `status` (+ `calculateDiscount`, `isValid`, `discountLabel`) |
 | `AddressModel` | `addressId`, `userId`, `label`, `receiverName`, `phone`, `addressDetail`, `city`, `postalCode`, `isDefault` |
 | `CategoryModel` | `categoryId`, `categoryName`, `description`, `image`, `status` |
+| `ProductJsonModel` ★ | `id`, `name`, `description`, `price`, `image`, `category`, `rating`, `sold` — dari JSON asset (+ `formattedPrice`, `ratingStars`); `ProductListJson` membungkus `List<ProductJsonModel>` |
 
 ---
 
-## 10. Spesifikasi Menjalankan Proyek
+## 11. Spesifikasi Menjalankan Proyek
 
-### 10.1 Kebutuhan perangkat lunak
+### 11.1 Kebutuhan perangkat lunak
 
 | Komponen | Versi minimum | Versi terverifikasi |
 |---|---|---|
@@ -606,11 +872,13 @@ Kelima provider didaftarkan sebagai `ChangeNotifierProvider` biasa di `MultiProv
 | **RAM** | 8 GB (disarankan) | – |
 | **OS pengembangan** | Windows 10/11, macOS, Linux | Windows 11 (25H2) |
 
-> Proyek **hanya** memiliki folder `android/`. Menjalankan `flutter run -d windows` atau
-> `-d chrome` akan gagal karena platform desktop/web belum di-*generate*, dan `sqflite`
-> memang tidak mendukung web tanpa adapter tambahan.
+> Folder `web/` sudah ada (hasil `flutter create --platforms=web .`), tetapi aplikasi
+> **belum berjalan di browser**: `sqflite` tidak mendukung web tanpa adapter tambahan
+> (mis. `sqflite_common_ffi_web`), dan `main()` menunggu `DatabaseHelper.instance.database`
+> sebelum `runApp`. Untuk demo katalog saja, jalankan di emulator/HP Android.
+> Platform desktop (`windows/`, `macos/`, `linux/`) belum di-*generate*.
 
-### 10.2 Dependensi (`pubspec.yaml`)
+### 11.2 Dependensi (`pubspec.yaml`)
 
 | Paket | Versi | Fungsi |
 |---|---|---|
@@ -629,7 +897,7 @@ Kelima provider didaftarkan sebagai `ChangeNotifierProvider` biasa di `MultiProv
 | `flutter_iconly` | `^1.0.2` | Set ikon UI |
 | `flutter_lints` (dev) | `^4.0.0` | Aturan lint |
 
-### 10.3 Langkah instalasi & menjalankan
+### 11.3 Langkah instalasi & menjalankan
 
 ```bash
 # 1. Masuk ke folder proyek
@@ -653,7 +921,7 @@ flutter run
 flutter run -d emulator-5554
 ```
 
-### 10.4 Build APK
+### 11.4 Build APK
 
 ```bash
 # Debug (paling cepat, untuk demo)
@@ -670,27 +938,28 @@ Install ke perangkat:
 adb install -r build/app/outputs/flutter-apk/app-debug.apk
 ```
 
-### 10.5 Pemeriksaan kualitas
+### 11.5 Pemeriksaan kualitas
 
 ```bash
-flutter analyze     # 0 error (124 info: API deprecated Flutter 3.50)
+flutter analyze     # 0 error, 3 warning, 136 info (API deprecated Flutter 3.50)
 flutter test        # 1 widget test lulus
 dart format lib     # opsional: rapikan format
 ```
 
-### 10.6 Aset
+### 11.6 Aset
 
 | Folder | Isi |
 |---|---|
 | `assets/images/` | 10 gambar JPG: `banner_promo.jpg`, `almond_croissant.jpg`, `roti_sisir.jpg`, `kue_lumpur.jpg`, `kopi_susu.jpg`, `cinnamon_roll.jpg`, `sourdough.jpg`, `brownies.jpg`, `matcha_latte.jpg`, `bread_default.jpg` (fallback) |
 | `assets/icons/` | Kosong (sudah dideklarasikan di `pubspec.yaml`, siap diisi) |
+| `assets/data/` | **`products.json`** — dataset katalog 8 item (id, name, description, price, image, category, rating, sold) |
 
 `BakeryImage` memetakan kolom `image` di database (mis. `"roti"`, `"kue"`) ke file aset
 yang sesuai, dan memakai `bread_default.jpg` bila gambar tidak ditemukan.
 
 ---
 
-## 11. Akun Demo
+## 12. Akun Demo
 
 Data ini dibuat otomatis oleh seed database saat aplikasi pertama kali dijalankan
 (file `Data Akun Demo Untuk Login.txt` juga tersedia di root proyek).
@@ -714,7 +983,7 @@ sebagai hash SHA-256 di tabel `users`.
 
 ---
 
-## 12. Catatan Teknis & Known Issues
+## 13. Catatan Teknis & Known Issues
 
 | # | Temuan | Dampak | Rekomendasi |
 |---|---|---|---|
@@ -722,7 +991,7 @@ sebagai hash SHA-256 di tabel `users`.
 | 2 | **`addressId` di-hardcode `1`** di `CheckoutScreen` | Pesanan selalu memakai alamat `address_id = 1` (alamat seed) | Ambil alamat default dari `AddressModel`/provider alamat |
 | 3 | **Font `Poppins` tidak dideklarasikan** di `pubspec.yaml` (tidak ada bagian `fonts:`) | Teks memakai font *fallback* sistem, bukan Poppins | Tambahkan file `assets/fonts/Poppins-*.ttf` + deklarasi `fonts:` |
 | 4 | **`onUpgrade` belum diimplementasikan** (DB versi 1) | Perubahan skema tidak berlaku pada instalasi lama | Naikkan versi + tulis migrasi, atau `pm clear` saat pengembangan |
-| 5 | **124 temuan `flutter analyze`** (info) | Tidak menggagalkan build; mayoritas `withOpacity` deprecated | Ganti `withOpacity(x)` → `withValues(alpha: x)` saat upgrade Flutter |
+| 5 | **139 temuan `flutter analyze`** (3 warning + 136 info) | Tidak menggagalkan build; mayoritas `withOpacity` deprecated. 3 warning `unnecessary_null_comparison` ada di `admin_orders_tab.dart` (di luar fitur katalog) | Ganti `withOpacity(x)` → `withValues(alpha: x)`; rapikan pengecekan `null` di tab pesanan admin |
 | 6 | **Setelah checkout** diarahkan ke `/home`, bukan detail/status pesanan | Pengguna harus membuka tab Status Pesanan untuk melihat pesanan baru | Pertimbangkan `pushNamed(orderDetail, arguments: newOrderId)` |
 | 7 | **Platform hanya Android** | Tidak bisa `flutter run -d chrome/windows` | Jalankan `flutter create --platforms=web .` bila perlu (sqflite butuh adapter) |
 | 8 | **Folder `android/build/` belum di-*ignore*** | Artefak build muncul sebagai untracked | Tambahkan `android/build/` ke `.gitignore` |
@@ -731,10 +1000,13 @@ sebagai hash SHA-256 di tabel `users`.
 | 11 | **Test hanya smoke test** | Cakupan pengujian rendah | Tambah widget test untuk login, keranjang, dan navigasi route |
 | 12 | **Peringatan versi toolchain saat build** | Build sukses, tetapi Flutter memperingatkan dukungan AGP 9.1.1 dan KGP 2.4.10 "akan segera dihentikan" dan menyarankan Kotlin ≥ 2.4.20 | Naikkan `org.jetbrains.kotlin.android` di `settings.gradle.kts` ke ≥ 2.4.20 saat ingin upgrade; untuk sekarang aman diabaikan (atau pakai `--android-skip-build-dependency-validation`) |
 | 13 | **Status `delivery` tidak bisa dipilih admin** | `OrderModel`/`OrderStatusScreen`/`AppColors` mengenali `delivery` ("Dalam Pengiriman"), tetapi daftar pilihan di `admin_orders_tab.dart` hanya 5 status (tanpa `delivery`) | Tambahkan `{'key': 'delivery', 'label': 'Dikirim'}` ke daftar status admin |
+| 14 | **Jeda buatan 1 detik** di `_loadProductsFromAsset()` | Kondisi *loading* jadi terlihat lebih lama dari yang seharusnya | Hapus `Future.delayed` sebelum dipakai nyata (lihat [3.8](#38-catatan-jujur-tentang-implementasi-ini)) |
+| 15 | **Remote API (`http`) belum ada** | Hanya asset JSON lokal yang didukung; aplikasi tidak bisa memperbarui katalog tanpa rilis baru | Tambahkan lapisan `http.get` + pemeriksaan status 200/400/500 di atas model yang sudah ada |
+| 16 | **Sumber data ganda** — katalog JSON vs produk SQLite | Daftar produk di halaman katalog bisa berbeda dengan Menu Bakery | Satukan sumber data (JSON → seed SQLite) atau jadikan JSON sebagai sumber tunggal |
 
 ---
 
-## 13. Troubleshooting
+## 14. Troubleshooting
 
 | Gejala | Penyebab | Solusi |
 |---|---|---|
@@ -752,20 +1024,31 @@ sebagai hash SHA-256 di tabel `users`.
 
 ---
 
-## 14. Checklist Rubrik & Skenario Uji
+## 15. Checklist Rubrik & Skenario Uji
 
-### 14.1 Pemenuhan tugas Pertemuan 8
+### 15.1 Pemenuhan tugas Pertemuan 8
 
 | Ketentuan tugas | Status | Bukti |
 |---|---|---|
-| Minimal tiga halaman utama + nama route | ✅ | 17 halaman, **9 named route** (`/`, `/login`, `/register`, `/home`, `/admin-home`, `/product-detail`, `/checkout`, `/order-detail`, `/about`) |
+| Minimal tiga halaman utama + nama route | ✅ | 18 halaman, **10 named route** (`/`, `/login`, `/register`, `/home`, `/admin-home`, `/product-detail`, `/checkout`, `/order-detail`, `/about`, `/catalog-json`) |
 | Named route untuk seluruh perpindahan | ✅ | Semua `Navigator.*` memakai `AppRouter.*`; tidak ada `MaterialPageRoute` lepas di layar |
 | Kirim data produk ke halaman detail via `arguments` | ✅ | `pushNamed(productDetail, arguments: product)` + validasi tipe di `ProductDetailScreen` |
 | Bottom navigation sebagai menu utama | ✅ | 4 item + badge keranjang, `IndexedStack` menjaga state |
 | Drawer atau tab | ✅ | **Drawer** global (`AppDrawer`) + menu Tentang Aplikasi |
-| Dokumentasi peta route & tampilan | ✅ | Bagian [4](#4-peta-route-lengkap), [5](#5-diagram-alur-navigasi), [7](#7-fitur-aplikasi) di README ini |
+| Dokumentasi peta route & tampilan | ✅ | Bagian [5](#5-peta-route-lengkap), [6](#6-diagram-alur-navigasi), [8](#8-fitur-aplikasi) di README ini |
 
-### 14.2 Skenario uji manual
+### 15.2 Pemenuhan tugas Pertemuan 9
+
+| Ketentuan tugas | Status | Bukti |
+|---|---|---|
+| File JSON minimal **8 item** katalog | ✅ | `assets/data/products.json` — tepat 8 item, 8 atribut seragam |
+| Didaftarkan pada `pubspec.yaml` | ✅ | Bagian `flutter: assets:` ([3.2](#32-format-dataset-json)) |
+| Model data Dart + `fromJson` & `toJson` | ✅ | `lib/core/models/product_json_model.dart` ([3.3](#33-model-data-dart-fromjson--tojson)) |
+| Muat data asinkron + tampilkan dengan `FutureBuilder` | ✅ | `catalog_json_screen.dart` ([3.4](#34-pemuatan-asinkron-dengan-rootbundle), [3.5](#35-futurebuilder-dan-empat-kondisi)) |
+| Tangani kondisi kosong & kesalahan pemuatan | ✅ | 4 kondisi (`waiting` / `hasError` / kosong / berhasil) + screenshot |
+| Dokumentasi struktur data & hasil pengujian | ✅ | Bagian 3 + `docs/screenshots/` |
+
+### 15.3 Skenario uji manual
 
 | # | Skenario | Langkah | Hasil yang diharapkan |
 |---|---|---|---|
@@ -784,10 +1067,14 @@ sebagai hash SHA-256 di tabel `users`.
 | 13 | Admin ubah status | Admin → Pesanan → ubah status | Status berubah, riwayat status bertambah, dashboard ikut ter-update |
 | 14 | Admin tambah produk | Admin → Produk & Stok → Tambah | Produk muncul di katalog customer |
 | 15 | Logout | Drawer → Keluar (langsung, tanpa dialog) | Kembali ke `/login`; `pushReplacementNamed` membuat tombol *back* tidak kembali ke halaman sebelumnya |
+| 16 | Katalog JSON | Drawer → "Katalog JSON (Tugas P9)" | `/catalog-json` tampil, indikator *loading* singkat, lalu **"Total 8 produk ditemukan"** |
+| 17 | Katalog — data kosong | Ganti isi `products.json` jadi `{"data": []}`, build ulang | Pesan **"Data Produk Kosong"**, bukan layar putih atau *crash* |
+| 18 | Katalog — gagal muat | Ubah path asset ke berkas yang tidak ada, build ulang | Pesan **"Gagal Memuat Data"** + tombol **Coba Lagi** |
+| 19 | Katalog — detail produk | Tap salah satu kartu produk | *Bottom sheet* berisi nama, deskripsi, harga, rating, jumlah terjual |
 
 ---
 
-## 15. Rencana Pengembangan
+## 16. Rencana Pengembangan
 
 1. **Manajemen alamat** — form tambah/ubah alamat, pilih alamat saat checkout (menghapus `addressId = 1`).
 2. **Pembayaran** — unggah bukti transfer, verifikasi pembayaran oleh admin (`payment_status`).
@@ -795,13 +1082,16 @@ sebagai hash SHA-256 di tabel `users`.
 4. **Migrasi database** — implementasi `onUpgrade` + versi skema.
 5. **Tema & font** — bundel font Poppins, dukungan *dark mode* (`AppColors.backgroundDark` sudah tersedia).
 6. **Pengujian** — widget test untuk login, keranjang, checkout, dan seluruh route.
-7. **Screenshot dokumentasi** — tambahkan `docs/screenshots/` untuk melengkapi rubrik dokumentasi.
+7. ~~**Screenshot dokumentasi** — tambahkan `docs/screenshots/`~~ ✅ sudah ditambahkan pada Pertemuan 9.
+8. **Remote API** — ambil katalog dari server (`http`) dengan pemeriksaan status 200/400/500, memakai model `ProductJsonModel` yang sudah ada.
+9. **Satukan sumber data** — jadikan JSON/SQLite satu sumber tunggal agar halaman katalog dan Menu Bakery selalu konsisten.
+10. **Hapus jeda buatan** di `_loadProductsFromAsset()` dan tambahkan *pull-to-refresh* untuk memuat ulang data.
 
 ---
 
 <div align="center">
 
-**WIB Bakery** · Pemrograman Mobile · Pertemuan 8 — Navigasi Lanjutan
-Dibangun dengan Flutter, Provider, dan SQLite
+**WIB Bakery** · Pemrograman Mobile · Pertemuan 9 — JSON, Model Data, dan Proses Asinkron
+Dibangun dengan Flutter, Provider, SQLite, dan data asset JSON
 
 </div>

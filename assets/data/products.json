@@ -1,0 +1,84 @@
+{
+  "data": [
+    {
+      "id": 1,
+      "name": "Almond Croissant",
+      "description": "Croissant renyah dengan isian almond cream dan taburan almond slice panggang",
+      "price": 25000,
+      "image": "assets/images/almond_croissant.jpg",
+      "category": "Pastry",
+      "rating": 4.8,
+      "sold": 145
+    },
+    {
+      "id": 2,
+      "name": "Sourdough Bread",
+      "description": "Roti artisan dengan fermentasi alami, tekstur chewy dan rasa asam khas",
+      "price": 35000,
+      "image": "assets/images/sourdough.jpg",
+      "category": "Roti",
+      "rating": 4.9,
+      "sold": 98
+    },
+    {
+      "id": 3,
+      "name": "Cinnamon Roll",
+      "description": "Roti manis gulung dengan isian kayu manis dan cream cheese frosting",
+      "price": 20000,
+      "image": "assets/images/cinnamon_roll.jpg",
+      "category": "Pastry",
+      "rating": 4.7,
+      "sold": 203
+    },
+    {
+      "id": 4,
+      "name": "Brownies Cokelat",
+      "description": "Brownies lembut dengan dark chocolate premium dan topping kacang walnut",
+      "price": 30000,
+      "image": "assets/images/brownies.jpg",
+      "category": "Kue",
+      "rating": 4.9,
+      "sold": 187
+    },
+    {
+      "id": 5,
+      "name": "Roti Sisir Mentega",
+      "description": "Roti lembut dengan lapisan mentega di setiap sirisannya",
+      "price": 18000,
+      "image": "assets/images/roti_sisir.jpg",
+      "category": "Roti",
+      "rating": 4.6,
+      "sold": 312
+    },
+    {
+      "id": 6,
+      "name": "Kue Lumpur",
+      "description": "Kue tradisional lembut dengan topping kentang dan keju parut",
+      "price": 15000,
+      "image": "assets/images/kue_lumpur.jpg",
+      "category": "Kue",
+      "rating": 4.5,
+      "sold": 156
+    },
+    {
+      "id": 7,
+      "name": "Matcha Latte",
+      "description": "Minuman matcha premium dengan susu creamy hangat",
+      "price": 28000,
+      "image": "assets/images/matcha_latte.jpg",
+      "category": "Minuman",
+      "rating": 4.7,
+      "sold": 89
+    },
+    {
+      "id": 8,
+      "name": "Kopi Susu Gula Aren",
+      "description": "Kopi arabica dengan susu segar dan gula aren organik",
+      "price": 22000,
+      "image": "assets/images/kopi_susu.jpg",
+      "category": "Minuman",
+      "rating": 4.8,
+      "sold": 267
+    }
+  ]
+}

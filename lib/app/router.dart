@@ -12,6 +12,7 @@ import '../features/orders/screens/order_detail_screen.dart';
 import '../features/orders/screens/checkout_screen.dart';
 import '../features/products/screens/product_detail_screen.dart';
 import '../features/admin/screens/admin_main_screen.dart';
+import '../features/catalog/screens/catalog_json_screen.dart';
 import '../core/theme/app_colors.dart';
 
 class AppRouter {
@@ -27,6 +28,7 @@ class AppRouter {
   static const String checkout = '/checkout';
   static const String orderDetail = '/order-detail';
   static const String about = '/about';
+  static const String catalogJson = '/catalog-json';
 
   // ---------------------------------------------------------------------
   // 2. Peta route statis: nama route -> builder halaman.
@@ -44,6 +46,7 @@ class AppRouter {
         // halaman tujuan melalui ModalRoute.of(context).
         productDetail: (_) => const ProductDetailScreen(),
         about: (_) => const AboutScreen(),
+        catalogJson: (_) => const CatalogJsonScreen(),
       };
 
   // ---------------------------------------------------------------------
