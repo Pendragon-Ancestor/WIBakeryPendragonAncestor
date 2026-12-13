@@ -1339,10 +1339,10 @@ dibuang compiler, dan HP menembak project cloud placeholder
 **Langkah 4 — Buka di HP** (Wi-Fi HP = Wi-Fi laptop):
 
 1. Di laptop jalankan `ipconfig`, catat **IPv4 Address** adapter yang aktif
-   (contoh saat penulisan: `192.168.1.2` — bisa berubah kalau
+   (bisa berubah kalau
    Wi-Fi disconnect/reconnect).
 2. Di browser HP buka: `http://<IPv4-laptop>:5000`
-   (contoh: `http://192.168.1.2:5000`).
+   (contoh: `http://192.168.55.10:5000`).
 3. Login: `fanduy@gmail.com` / `customer123` (customer) atau
    `admin@wibbakery.com` / `admin123` (admin).
 4. Bukti data: Emulator UI `http://<IPv4-laptop>:4000` → Firestore →
