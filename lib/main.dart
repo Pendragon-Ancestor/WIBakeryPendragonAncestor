@@ -30,9 +30,17 @@ void main() async {
   // tercampur produksi. try-catch agar app tetap hidup bila emulator mati.
   if (kDebugMode) {
     try {
-      const host = kIsWeb ? 'localhost' : '10.0.2.2';
-      FirebaseFirestore.instance.useFirestoreEmulator(host, 8080);
-      await FirebaseAuth.instance.useAuthEmulator(host, 9099);
+      // Web di HP: ikuti host asal halaman dibuka (IP LAN laptop).
+      // Android Emulator: 10.0.2.2. HP fisik via `flutter run
+      // --dart-define=EMULATOR_HOST=<IP-LAN>` (lihat README mobile-lan).
+      const host = String.fromEnvironment('EMULATOR_HOST');
+      final emulatorHost = host.isNotEmpty
+          ? host
+          : (kIsWeb
+              ? (Uri.base.host.isNotEmpty ? Uri.base.host : '127.0.0.1')
+              : '10.0.2.2');
+      FirebaseFirestore.instance.useFirestoreEmulator(emulatorHost, 8080);
+      await FirebaseAuth.instance.useAuthEmulator(emulatorHost, 9099);
     } catch (_) {
       // Emulator tidak jalan: lanjut ke layanan cloud apa adanya.
     }
