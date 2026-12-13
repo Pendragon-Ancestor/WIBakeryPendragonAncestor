@@ -28,7 +28,14 @@ void main() async {
   // Pertemuan 11: arahkan ke Firebase Emulator Suite saat pengembangan
   // lokal agar praktikum jalan tanpa kuota berbayar dan data uji tidak
   // tercampur produksi. try-catch agar app tetap hidup bila emulator mati.
-  if (kDebugMode) {
+  //
+  // ponytail: kDebugMode selalu false di web release, jadi demo HP
+  // (build/web di hosting emulator) wajib build dengan
+  // --dart-define=USE_EMULATOR=true. Tanpa flag itu app menembak
+  // project cloud (placeholder demo) dan login pasti gagal.
+  // Upgrade: hapus flag + blok ini saat pindah ke project cloud.
+  const useEmulator = bool.fromEnvironment('USE_EMULATOR');
+  if (kDebugMode || useEmulator) {
     try {
       // Web di HP: ikuti host asal halaman dibuka (IP LAN laptop).
       // Android Emulator: 10.0.2.2. HP fisik via `flutter run
