@@ -29,7 +29,9 @@ secara asinkron dengan `rootBundle` dan ditampilkan lewat `FutureBuilder`.
 13. [Catatan Teknis & Known Issues](#13-catatan-teknis--known-issues)
 14. [Troubleshooting](#14-troubleshooting)
 15. [Checklist Rubrik & Skenario Uji](#15-checklist-rubrik--skenario-uji)
-16. [Rencana Pengembangan](#16-rencana-pengembangan)
+17. [Pertemuan 11 — Firebase & Firestore](#17-pertemuan-11--integrasi-firebase--cloud-firestore)
+18. [Pertemuan 12 — Auth, Security Rules & Hosting](#18-pertemuan-12--autentikasi-firebase-security-rules--hosting)
+19. [Mulai dari Nol — Cara Menjalankan Proyek (LAN / Presentasi)](#19-mulai-dari-nol--cara-menjalankan-proyek-lan--presentasi)
 
 ---
 
@@ -1228,11 +1230,14 @@ dilakukan manual lewat Emulator UI (ubah field `role` menjadi `admin`).
 ### 18.4 Deployment web
 
 ```powershell
-flutter build web
+flutter build web --release --dart-define=USE_EMULATOR=true
 firebase emulators:start --only hosting   # http://localhost:5000
 # Publikasi sungguhan (setelah login + project cloud):
 # firebase deploy --only hosting
 ```
+
+> Flag `USE_EMULATOR=true` wajib untuk demo lokal/web HP: tanpa flag
+> itu build release tidak mengarahkan SDK ke emulator (§19 Langkah 3).
 
 `firebase.json` mengarahkan direktori publik ke `build/web` dengan
 rewrite SPA ke `/index.html`. Distribusi lain dari basis kode yang sama:
@@ -1261,6 +1266,128 @@ rules teruji emulator (15%), build web + hosting lokal (15%).
    (Firestore + Hosting) → ganti `useFirestoreEmulator` hanya saat debug.
 3. Seed katalog web memakai `assets/data/products.json` karena SQLite
    tidak tersedia di web; seed Android memakai data SQLite yang ada.
+
+---
+
+## 19. Mulai dari Nol — Cara Menjalankan Proyek (LAN / Presentasi)
+
+> Panduan ini untuk membuka proyek dari keadaan mati total sampai
+> aplikasi tampil di HP. Semua langkah sudah terbukti di mesin ini.
+> Jalur resmi modul P11–P12: **Firebase Emulator Suite lokal**
+> (tanpa login Google, tanpa billing, data uji tidak tercampur
+> produksi). Project cloud asli tidak dipakai di jalur ini.
+
+### 19.1 Prasyarat (sekali pasang)
+
+| Perangkat lunak | Fungsi |
+|---|---|
+| Flutter SDK | Build aplikasi (`flutter build`, `flutter analyze`) |
+| Android SDK + Emulator | Build APK & emulator Android `wib_pixel` |
+| Node.js | Menjalankan Firebase CLI (`firebase-tools`) |
+| Java SDK 17+ | Menjalankan Firebase Emulator Suite. Di mesin ini dipakai JBR bawaan Android Studio: `C:\Program Files\Android\Android Studio\jbr` |
+
+### 19.2 Urutan menjalankan (setiap kali presentasi)
+
+Buka terminal (Git Bash / PowerShell) di folder proyek:
+
+```
+C:\Users\Velgrynd\Documents\Projek Buat Presetasi Besok\WIBakeryPendragonAncestor
+```
+
+**Langkah 1 — Nyalakan emulator Firebase** (jendela terminal ini dibiarkan terbuka):
+
+```bash
+export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
+export PATH="$JAVA_HOME/bin:$PATH"
+firebase emulators:start --only firestore,auth,hosting,ui
+```
+
+Tunggu tulisan `All emulators ready!`. Port: UI **4000**, Hosting **5000**,
+Firestore **8080**, Auth **9099**. Semua sudah bind `0.0.0.0`
+(terlihat dari HP di Wi-Fi yang sama) lewat `firebase.json`.
+
+**Langkah 2 — Isi data demo** (terminal kedua; aman dijalankan ulang):
+
+```bash
+python scripts/seed_firebase_emulator.py
+```
+
+Hasil yang diharapkan:
+
+```
+admin uid ... | customer uid ...
+seeded 8 produk
+seeded 4 kategori: Pastry, Kue, Roti, Minuman
+```
+
+Script ini membuat akun admin/customer, profil `users/{uid}`
+dengan `role`, 8 produk ke `products`, dan 4 kategori ke
+`categories`. **Data emulator hidup di memori** — setiap emulator
+di-restart, data hilang, jadi langkah ini wajib diulang.
+
+**Langkah 3 — Build web untuk demo HP** (terminal kedua):
+
+```bash
+flutter build web --release --dart-define=USE_EMULATOR=true
+```
+
+Flag `USE_EMULATOR=true` wajib. Tanpa flag itu `kDebugMode` selalu
+`false` di web release, kode `useFirestoreEmulator/useAuthEmulator`
+dibuang compiler, dan HP menembak project cloud placeholder
+`demo-wibakery` → login gagal dengan banner error merah.
+
+**Langkah 4 — Buka di HP** (Wi-Fi HP = Wi-Fi laptop):
+
+1. Di laptop jalankan `ipconfig`, catat **IPv4 Address** adapter yang aktif
+   (contoh saat penulisan: `192.168.1.2` — bisa berubah kalau
+   Wi-Fi disconnect/reconnect).
+2. Di browser HP buka: `http://<IPv4-laptop>:5000`
+   (contoh: `http://192.168.1.2:5000`).
+3. Login: `fanduy@gmail.com` / `customer123` (customer) atau
+   `admin@wibbakery.com` / `admin123` (admin).
+4. Bukti data: Emulator UI `http://<IPv4-laptop>:4000` → Firestore →
+   collection `products` / `categories` / `users`.
+
+**Langkah 5 (opsional) — Emulator Android native:**
+
+```bash
+export PATH="/c/Users/Velgrynd/AppData/Local/Android/Sdk/platform-tools:$PATH"
+"C:/Users/Velgrynd/AppData/Local/Android/Sdk/emulator/emulator.exe" -avd wib_pixel -no-snapshot-load -gpu swiftshader_indirect -port 5554
+flutter build apk --debug
+adb -s emulator-5554 install -r build/app/outputs/flutter-apk/app-debug.apk
+flutter run -d emulator-5554   # atau launch dari ikon aplikasi
+```
+
+Di Android Emulator host Firebase adalah `10.0.2.2`; cleartext HTTP
+ke host itu diizinkan khusus lewat
+`android/app/src/main/res/xml/network_security_config.xml`
+(domain produksi tetap HTTPS).
+
+### 19.3 Troubleshooting cepat
+
+| Gejala | Penyebab & fix |
+|---|---|
+| HP tidak bisa buka link | Beda Wi-Fi, atau IP berubah. Samakan Wi-Fi, cek `ipconfig` lagi |
+| Login error merah di web HP | Build web tanpa `--dart-define=USE_EMULATOR=true`, atau cache browser lama. Rebuild + tambahkan `?v=2` di akhir URL |
+| Login `network-request-failed` | Emulator Firebase mati. Nyalakan lagi (Langkah 1) lalu seed ulang (Langkah 2) |
+| Katalog/produk kosong | Seed belum jalan atau emulator baru restart. Jalankan Langkah 2 |
+| Port sudah dipakai | Proses emulator lama masih hidup. Ambil PID dari `netstat -ano \| grep LISTENING \| grep ":8080 "` lalu `taskkill /F /PID <pid>` (di Git Bash pakai single-slash `/F /PID`) |
+| `Cleartext HTTP traffic ... not permitted` di Android | `network_security_config.xml` belum terpasang di APK. Rebuild APK |
+| Halaman web putih | SQLite dibuka di web. Helper sudah dilempar-guard `kIsWeb`; pastikan build terbaru (`lib/main.dart` skip init DB di web) |
+
+### 19.4 Batas jujur jalur ini
+
+- Ini **bukan** project cloud sungguhan: `firebase_options.dart` masih
+  placeholder `demo-wibakery`, `google-services.json` belum ada,
+  `flutterfire configure` belum dijalankan (perlu `firebase login`).
+  Sesuai modul P11–P12 jalur emulator lokal memang yang diminta.
+- Cart/checkout/order lama tetap SQLite (hibrida). Firestore adalah
+  sumber katalog, autentikasi, profil, dan role.
+- Beda jaringan (HP di luar Wi-Fi laptop) tidak bisa mengakses
+  emulator. Untuk itu perlu deploy cloud
+  (`firebase deploy --only hosting` + project asli) — di luar
+  syarat rubrik P11–P12.
+- Jawaban kuis modul ada di `JAWABAN_KUIS_P11_P12.md`.
 
 ---
 
