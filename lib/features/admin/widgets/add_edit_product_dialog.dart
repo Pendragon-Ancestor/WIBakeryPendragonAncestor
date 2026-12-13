@@ -68,6 +68,7 @@ class _AddEditProductDialogState extends State<AddEditProductDialog> {
     final isEditing = widget.product != null;
 
     final product = ProductModel(
+      docId: widget.product?.docId,
       productId: widget.product?.productId,
       categoryId: _selectedCategoryId,
       productName: _nameController.text.trim(),

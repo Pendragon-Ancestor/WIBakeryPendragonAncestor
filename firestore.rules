@@ -1,0 +1,71 @@
+rules_version = '2';
+
+// WIB Bakery — Cloud Firestore Security Rules (Pertemuan 12)
+// Prinsip modul: batas UI saja tidak cukup, proteksi wajib di server.
+// - Katalog publik boleh dibaca siapa saja (termasuk belum login).
+// - Tulis produk hanya admin (role dibaca dari dokumen users/{uid}).
+// - Profil hanya milik sendiri; role tidak boleh diubah sendiri
+//   dari client (aman: customer baru selalu dibuat dengan role customer).
+// - Orders: pemilik (userId == uid) boleh buat/baca miliknya, admin untuk semua.
+//   Subcollection items mengikuti induknya.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isSelf(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Katalog: baca publik, tulis hanya admin.
+    match /products/{productId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Profil pengguna: hanya pemilik. Saat create, role wajib 'customer'
+    // agar tidak ada jalur eskalasi ke admin dari aplikasi.
+    // ponytail: promote ke admin dilakukan manual lewat Emulator UI.
+    match /users/{uid} {
+      allow read: if isSelf(uid) || isAdmin();
+      allow create: if isSelf(uid)
+        && request.resource.data.role == 'customer';
+      allow update: if isSelf(uid)
+        && request.resource.data.role == resource.data.role;
+      allow delete: if isAdmin();
+    }
+
+    // Pesanan: buat dengan userId = uid sendiri, baca/ubah milik sendiri,
+    // admin boleh semua. Syarat create memakai request.resource (data baru),
+    // bukan resource (belum ada) — jebakan yang sering dilupakan.
+    match /orders/{orderId} {
+      allow read: if isAdmin() || isSelf(resource.data.userId);
+      allow create: if isSelf(request.resource.data.userId);
+      allow update, delete: if isAdmin() || isSelf(resource.data.userId);
+
+      match /items/{itemId} {
+        allow read: if isAdmin()
+          || isSelf(get(/databases/$(database)/documents/orders/$(orderId)).data.userId);
+        allow create, update, delete: if isAdmin()
+          || isSelf(get(/databases/$(database)/documents/orders/$(orderId)).data.userId);
+      }
+    }
+
+    // Collection lain ditolak secara default (fail closed).
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

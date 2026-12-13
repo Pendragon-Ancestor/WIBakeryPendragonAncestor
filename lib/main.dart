@@ -1,10 +1,15 @@
 // WIB Bakery - Main Entry Point
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider;
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'core/theme/app_theme.dart';
 import 'core/database/database_helper.dart';
+import 'firebase_options.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/products/providers/product_provider.dart';
 import 'features/cart/providers/cart_provider.dart';
@@ -14,6 +19,24 @@ import 'app/router.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Pertemuan 11: inisialisasi Firebase WAJIB sebelum runApp().
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+
+  // Pertemuan 11: arahkan ke Firebase Emulator Suite saat pengembangan
+  // lokal agar praktikum jalan tanpa kuota berbayar dan data uji tidak
+  // tercampur produksi. try-catch agar app tetap hidup bila emulator mati.
+  if (kDebugMode) {
+    try {
+      const host = kIsWeb ? 'localhost' : '10.0.2.2';
+      FirebaseFirestore.instance.useFirestoreEmulator(host, 8080);
+      await FirebaseAuth.instance.useAuthEmulator(host, 9099);
+    } catch (_) {
+      // Emulator tidak jalan: lanjut ke layanan cloud apa adanya.
+    }
+  }
 
   // Set status bar style
   SystemChrome.setSystemUIOverlayStyle(

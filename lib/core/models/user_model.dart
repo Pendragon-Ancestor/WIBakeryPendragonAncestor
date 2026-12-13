@@ -1,4 +1,9 @@
 class UserModel {
+  /// uid Firebase Authentication. Null untuk data SQLite lama.
+  final String? firebaseUid;
+
+  /// userId integer SQLite lama (FK cart/orders lokal). Dipertahankan
+  /// agar fitur lama tetap jalan; identitas utama sekarang firebaseUid.
   final int? userId;
   final String name;
   final String email;
@@ -10,16 +15,45 @@ class UserModel {
   final String updatedAt;
 
   const UserModel({
+    this.firebaseUid,
     this.userId,
     required this.name,
     required this.email,
     this.phone,
-    required this.password,
+    this.password = '',
     this.role = 'customer',
     this.photo,
     required this.createdAt,
     required this.updatedAt,
   });
+
+  factory UserModel.fromFirestore(String uid, Map<String, dynamic> map) {
+    return UserModel(
+      firebaseUid: uid,
+      name: map['name'] as String? ?? '(tanpa nama)',
+      email: map['email'] as String? ?? '',
+      phone: map['phone'] as String?,
+      role: map['role'] as String? ?? 'customer',
+      photo: map['photo'] as String?,
+      createdAt: map['created_at'] as String? ??
+          DateTime.now().toIso8601String(),
+      updatedAt: map['updated_at'] as String? ??
+          DateTime.now().toIso8601String(),
+    );
+  }
+
+  /// password TIDAK pernah ditulis ke Firestore.
+  Map<String, dynamic> toFirestore() {
+    return {
+      'name': name,
+      'email': email,
+      'phone': phone,
+      'role': role,
+      'photo': photo,
+      'created_at': createdAt,
+      'updated_at': updatedAt,
+    };
+  }
 
   factory UserModel.fromMap(Map<String, dynamic> map) {
     return UserModel(
@@ -52,6 +86,7 @@ class UserModel {
   bool get isAdmin => role == 'admin';
 
   UserModel copyWith({
+    String? firebaseUid,
     int? userId,
     String? name,
     String? email,
@@ -62,6 +97,7 @@ class UserModel {
   }) {
     final now = DateTime.now().toIso8601String();
     return UserModel(
+      firebaseUid: firebaseUid ?? this.firebaseUid,
       userId: userId ?? this.userId,
       name: name ?? this.name,
       email: email ?? this.email,

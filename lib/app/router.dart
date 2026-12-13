@@ -3,16 +3,19 @@
 // Seluruh nama halaman didaftarkan pada satu tempat agar alur navigasi
 // mudah ditelusuri, diuji, dan dirawat.
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../features/about/screens/about_screen.dart';
 import '../features/auth/screens/splash_screen.dart';
 import '../features/auth/screens/login_screen.dart';
 import '../features/auth/screens/register_screen.dart';
+import '../features/auth/providers/auth_provider.dart';
 import '../features/home/screens/main_screen.dart';
 import '../features/orders/screens/order_detail_screen.dart';
 import '../features/orders/screens/checkout_screen.dart';
 import '../features/products/screens/product_detail_screen.dart';
 import '../features/admin/screens/admin_main_screen.dart';
 import '../features/catalog/screens/catalog_json_screen.dart';
+import '../features/catalog/screens/catalog_firestore_screen.dart';
 import '../core/theme/app_colors.dart';
 
 class AppRouter {
@@ -29,6 +32,7 @@ class AppRouter {
   static const String orderDetail = '/order-detail';
   static const String about = '/about';
   static const String catalogJson = '/catalog-json';
+  static const String catalogFirestore = '/catalog-firestore';
 
   // ---------------------------------------------------------------------
   // 2. Peta route statis: nama route -> builder halaman.
@@ -47,6 +51,7 @@ class AppRouter {
         productDetail: (_) => const ProductDetailScreen(),
         about: (_) => const AboutScreen(),
         catalogJson: (_) => const CatalogJsonScreen(),
+        catalogFirestore: (_) => const CatalogFirestoreScreen(),
       };
 
   // ---------------------------------------------------------------------
@@ -57,6 +62,21 @@ class AppRouter {
   // ---------------------------------------------------------------------
   static Route<dynamic> generateRoute(RouteSettings settings) {
     switch (settings.name) {
+      case adminHome:
+        // Pertemuan 12: gate role di level route. Menu admin disembunyikan
+        // di UI saja tidak cukup — route ditolak bila bukan admin.
+        return _buildRoute((context) {
+          final auth = context.read<AuthProvider>();
+          if (!auth.isAdmin) {
+            return const _RouteErrorScreen(
+              title: 'Akses ditolak',
+              message:
+                  'Halaman admin hanya untuk pengguna dengan peran admin.',
+            );
+          }
+          return const AdminMainScreen();
+        }, settings);
+
       case orderDetail:
         final arguments = settings.arguments;
         if (arguments is int) {

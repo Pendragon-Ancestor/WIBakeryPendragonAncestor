@@ -1089,9 +1089,184 @@ sebagai hash SHA-256 di tabel `users`.
 
 ---
 
+## 17. Pertemuan 11 — Integrasi Firebase & Cloud Firestore
+
+Backend aplikasi ditambahkan sebagai layanan siap pakai (Backend-as-a-Service).
+Pengembangan memakai **Firebase Emulator Suite** agar praktikum berjalan lokal
+tanpa kuota berbayar dan data uji tidak tercampur data produksi.
+
+### 17.1 Paket & konfigurasi
+
+| Hal | Isi |
+|---|---|
+| Dependensi | `firebase_core` (inisialisasi), `cloud_firestore` (basis data dokumen), `firebase_auth` (autentikasi) |
+| Inisialisasi | `WidgetsFlutterBinding.ensureInitialized()` → `Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform)` → `useFirestoreEmulator`/`useAuthEmulator` dalam `kDebugMode` + `try-catch` → `runApp()` (`lib/main.dart`) |
+| `firebase_options.dart` | Placeholder project `demo-wibakery` untuk jalur emulator lokal. **Upgrade:** `firebase login` lalu `flutterfire configure --project=NAMA_PROJECT` menghasilkan file resmi dari CLI |
+| Prasyarat | Node.js (Firebase CLI) + Java SDK versi 17+ (Emulator Suite). Di mesin ini Java diambil dari `C:\Program Files\Android\Android Studio\jbr` |
+
+> Catatan paket layanan modul: **Spark** gratis ($0/bulan, tanpa Billing,
+> kuota harian terbatas — cukup untuk belajar) vs **Blaze** pay-as-you-go
+> (wajib Google Cloud Billing, untuk produksi). Proyek ini sengaja tetap
+> di jalur emulator-project demo sehingga tidak ada biaya apa pun.
+
+### 17.2 Firebase Emulator Suite
+
+```powershell
+cd WIBakeryPendragonAncestor
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+$env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+firebase emulators:start --only firestore,auth,hosting,ui
+```
+
+| Layanan | Port | Alamat |
+|---|---|---|
+| Emulator UI | 4000 | http://localhost:4000 |
+| Cloud Firestore | 8080 | — |
+| Firebase Authentication | 9099 | — |
+| Firebase Hosting | 5000 | http://localhost:5000 |
+
+Konfigurasi tersimpan di `firebase.json` + `.firebaserc` (project `demo-wibakery`).
+Seed akun demo dan katalog (aman dijalankan ulang):
+
+```powershell
+python scripts/seed_firebase_emulator.py
+```
+
+### 17.3 Struktur data Cloud Firestore
+
+Hirarki `collection → document (field JSON) → subcollection`. Berbeda
+dengan SQL: tidak ada tabel-baris, skema tetap, dan join — Firestore
+bersifat schemaless sehingga validasi dilakukan di aplikasi dan rules.
+
+| Collection | Field | Keterangan |
+|---|---|---|
+| `products` | `product_id, category_id, category_name, product_name, description, price, image, status, sold, rating, created_at, stock` | Katalog. Dibaca publik; tulis hanya admin |
+| `categories` | `category_id, category_name, description, image, status` | Kategori katalog |
+| `users/{uid}` | `name, email, phone, role, photo, created_at, updated_at` | Profil + peran (`admin`/`customer`). ID dokumen = `uid` Firebase Auth. Password **tidak** disimpan di Firestore |
+| `orders/{orderId}` | `userId (= uid), total, ...` | Disiapkan untuk kepemilikan berbasis uid |
+| `orders/{orderId}/items/{itemId}` | `productId, qty, price` | Subcollection item pesanan |
+
+Lokasi database dipilih sekali saat pembuatan project dan tidak dapat
+diubah, karena itu rancangan collection dibuat sejak awal. Mode `test`
+memberikan akses terbuka 30 hari hanya untuk pengembangan — aplikasi
+yang sudah dirilis wajib memakai mode `production` + security rules.
+
+### 17.4 Penulisan data dari Flutter
+
+Form admin (`AddEditProductDialog` → `ProductProvider` → `ProductRepository`)
+menulis secara asinkron dengan `await` setelah input `trim()` dan validasi:
+
+- Tambah: `collection('products').doc()` menghasilkan ID otomatis →
+  `await docProduk.set(produkJson)` (ID cermin `product_id` integer ikut
+  disimpan agar cart/checkout SQLite lama tetap kompatibel)
+- Varian tersedia di repository: `set(..., SetOptions(merge: true))`
+  untuk gabung tanpa hapus field lama, `update()` untuk ubah sebagian,
+  `delete()` untuk hapus permanen
+
+Bukti P11: dokumen yang ditambah dari form admin terlihat langsung di
+**Emulator UI port 4000 → Firestore → products**.
+
+---
+
+## 18. Pertemuan 12 — Autentikasi Firebase, Security Rules & Hosting
+
+### 18.1 Pembacaan data: `get()` vs `snapshots()`
+
+| Cara | Hasil | Widget | Kapan dipakai |
+|---|---|---|---|
+| `get()` | `Future` satu snapshot, perlu dipanggil ulang | `FutureBuilder` | Data jarang berubah, hemat kuota, baca sekali jalan |
+| `snapshots()` | `Stream` pembaruan otomatis | `StreamBuilder` | Katalog, stok, pesanan yang harus selalu mutakhir |
+
+Katalog memakai kueri **`where('status', isEqualTo: 'active').orderBy('sold', descending: true).limit(100)`**
+di atas `snapshots()`. Stream dibuat **sekali** di provider (bukan di
+`build()`) agar tidak berlangganan berulang. Tiap dokumen diubah lewat
+`ProductModel.fromFirestore` dengan nilai cadangan untuk field kosong
+agar aplikasi tidak berhenti. Pencarian dan filter kategori dilakukan
+di memori atas hasil stream. Layar bukti: route **`/catalog-firestore`**
+dengan kondisi loading, error, kosong, dan data lengkap.
+Kueri gabungan multi-field umumnya memerlukan *composite index* di
+konsol Firebase — versi ini sengaja memakai satu kueri sederhana.
+
+### 18.2 Firebase Authentication
+
+- Register: `createUserWithEmailAndPassword` → buat profil `users/{uid}` role `customer`
+- Login: `signInWithEmailAndPassword`; Logout: `signOut`
+- Navigasi otomatis: `authStateChanges()` dipantau provider; splash
+  menunggu status siap lalu memilih `AdminMainScreen` atau halaman pelanggan
+- Error `FirebaseAuthException` diterjemahkan dari `e.code`
+  (`invalid-email`, `user-not-found`, `wrong-password`/`invalid-credential`,
+  `weak-password`, `email-already-in-use`, `network-request-failed`)
+  menjadi pesan ramah di `SnackBar`
+- Pengujian memakai Auth Emulator port **9099**
+
+Akun demo emulator (setelah seed):
+
+| Role | Email | Password |
+|---|---|---|
+| Admin Bakery | `admin@wibbakery.com` | `admin123` |
+| Customer Demo | `fanduy@gmail.com` | `customer123` |
+
+Akun ini hanya ada di emulator lokal, bukan akun cloud sungguhan.
+
+### 18.3 Security Rules (proteksi di server)
+
+Pembatasan menu di UI saja tidak cukup — route `/admin-home` kini juga
+digate berdasarkan role, dan perlindungan sebenarnya ada di
+`firestore.rules`:
+
+- `products` & `categories`: `allow read: if true;` — tulis hanya `isAdmin()`
+  (role dibaca dari dokumen `users/{uid}` server-side)
+- `users/{uid}`: hanya pemilik; `create` wajib `role == 'customer'` dan
+  `update` tidak boleh mengubah role — jalur eskalasi ke admin tertutup
+- `orders`: pemilik (`request.resource.data.userId` saat create) atau admin
+
+Hasil uji nyata di emulator: publik/customer-auth membaca katalog,
+customer & anon menulis produk **ditolak 403**, admin menulis berhasil,
+customer menaikkan role sendiri **ditolak 403**. Promosi ke admin
+dilakukan manual lewat Emulator UI (ubah field `role` menjadi `admin`).
+
+### 18.4 Deployment web
+
+```powershell
+flutter build web
+firebase emulators:start --only hosting   # http://localhost:5000
+# Publikasi sungguhan (setelah login + project cloud):
+# firebase deploy --only hosting
+```
+
+`firebase.json` mengarahkan direktori publik ke `build/web` dengan
+rewrite SPA ke `/index.html`. Distribusi lain dari basis kode yang sama:
+`flutter build apk --debug` (uji Android), `flutter build appbundle`
+(Google Play), `flutter build ipa` (iOS, memerlukan macOS).
+
+### 18.5 Pemenuhan rubrik P11 & P12
+
+**P11:** konfigurasi emulator + flutterfire placeholder (20%),
+minimal dua collection terdefinisi (20%), form tervalidasi (25%),
+dokumen tersimpan di Firestore (20%), dokumentasi + screenshot (15%).
+
+**P12:** stream + kondisi loading/kosong/gagal (25%),
+daftar/masuk/keluar + pesan error (25%), menu admin hanya role admin (20%),
+rules teruji emulator (15%), build web + hosting lokal (15%).
+
+### 18.6 Catatan jujur implementasi
+
+1. **Hibrida disengaja.** Cart/checkout/orders lama tetap memakai SQLite
+   lokal (`product_id`/`user_id` integer). Firestore adalah sumber
+   katalog, autentikasi, profil, dan role. Migrasi total cart/order ke
+   Firestore adalah pekerjaan lanjutan, bukan syarat rubrik P11–P12.
+2. **`firebase_options.dart` masih placeholder demo.** Untuk project
+   cloud asli: `firebase login` → buat project → aktifkan Email/Password
+   di Authentication → `flutterfire configure` → `firebase init`
+   (Firestore + Hosting) → ganti `useFirestoreEmulator` hanya saat debug.
+3. Seed katalog web memakai `assets/data/products.json` karena SQLite
+   tidak tersedia di web; seed Android memakai data SQLite yang ada.
+
+---
+
 <div align="center">
 
-**WIB Bakery** · Pemrograman Mobile · Pertemuan 9 — JSON, Model Data, dan Proses Asinkron
-Dibangun dengan Flutter, Provider, SQLite, dan data asset JSON
+**WIB Bakery** · Pemrograman Mobile · Pertemuan 9–12 — JSON, Provider, SQLite, Firebase, Auth & Hosting  
+Dibangun dengan Flutter, Provider, SQLite, dan Cloud Firestore (Emulator Suite)
 
 </div>

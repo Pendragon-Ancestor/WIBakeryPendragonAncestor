@@ -1,20 +1,36 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import '../../../core/models/product_model.dart';
 import '../../../core/models/category_model.dart';
 import '../repositories/product_repository.dart';
 
+/// Provider katalog: dengar stream Firestore real-time (Pertemuan 12).
+/// Stream dibuat SEKALI di konstruktor/lazy getter, bukan di build(),
+/// agar tidak berlangganan berulang. Filter pencarian/kategori di memori.
 class ProductProvider extends ChangeNotifier {
-  final ProductRepository _productRepo = ProductRepository();
+  final ProductRepository _productRepo;
+
+  StreamSubscription<List<ProductModel>>? _productSub;
+  StreamSubscription<List<CategoryModel>>? _categorySub;
+  Stream<List<ProductModel>>? _activeStream;
+  Stream<List<ProductModel>>? _allStream;
 
   List<ProductModel> _allProducts = [];
   List<ProductModel> _filteredProducts = [];
   List<ProductModel> _popularProducts = [];
   List<CategoryModel> _categories = [];
-  bool _isLoading = false;
+  bool _isLoading = true;
   String? _errorMessage;
   String _searchQuery = '';
   int? _selectedCategoryId;
   String _selectedCategoryName = 'Semua';
+  bool _adminMode = false;
+
+  ProductProvider({ProductRepository? repository})
+      : _productRepo = repository ?? ProductRepository() {
+    _startListening();
+  }
 
   List<ProductModel> get allProducts => _allProducts;
   List<ProductModel> get filteredProducts => _filteredProducts;
@@ -25,43 +41,67 @@ class ProductProvider extends ChangeNotifier {
   String get searchQuery => _searchQuery;
   int? get selectedCategoryId => _selectedCategoryId;
   String get selectedCategoryName => _selectedCategoryName;
+  bool get adminMode => _adminMode;
 
+  /// Stream yang dipakai StreamBuilder di layar katalog.
+  Stream<List<ProductModel>> get productStream =>
+      _adminMode ? (_allStream ??= _productRepo.watchAllProducts()) : (_activeStream ??= _productRepo.watchActiveProducts());
+
+  void _startListening() {
+    _categorySub = _productRepo.watchCategories().listen(
+      (cats) {
+        _categories = cats;
+        notifyListeners();
+      },
+      onError: (Object e) => debugPrint('Gagal stream kategori: $e'),
+    );
+
+    _productSub = _productRepo.watchActiveProducts().listen(
+      (items) {
+        _allProducts = items;
+        _popularProducts = items.take(10).toList();
+        _isLoading = false;
+        _errorMessage = null;
+        _applyFilters();
+      },
+      onError: (Object e) {
+        _isLoading = false;
+        _errorMessage = 'Gagal memuat data produk';
+        debugPrint('Gagal stream produk: $e');
+        notifyListeners();
+      },
+    );
+  }
+
+  /// Dipanggil layar lama (home/main). Stream sudah jalan di latar,
+  /// fungsi ini hanya memastikan seed awal + nyala indikator awal.
   Future<void> loadAll() async {
-    _setLoading(true);
+    _adminMode = false;
     try {
-      await Future.wait([
-        _loadCategories(),
-        _loadPopularProducts(),
-        _loadAllProducts(),
-      ]);
+      await _productRepo.seedFromLocalIfEmpty();
     } catch (e) {
-      _errorMessage = 'Gagal memuat data produk';
+      debugPrint('Seed katalog gagal (emulator mati?): $e');
     }
-    _setLoading(false);
-  }
-
-  Future<void> _loadCategories() async {
-    _categories = await _productRepo.getAllCategories();
-  }
-
-  Future<void> _loadPopularProducts() async {
-    _popularProducts = await _productRepo.getPopularProducts(limit: 10);
-  }
-
-  Future<void> _loadAllProducts() async {
-    _allProducts = await _productRepo.getAllProducts(status: 'active');
-    _filteredProducts = List.from(_allProducts);
+    if (!_isLoading) notifyListeners();
   }
 
   Future<void> loadAdminProducts() async {
-    _setLoading(true);
-    try {
-      _allProducts = await _productRepo.getAllProducts();
-      _filteredProducts = List.from(_allProducts);
-    } catch (e) {
-      _errorMessage = 'Gagal memuat produk';
-    }
-    _setLoading(false);
+    _adminMode = true;
+    _isLoading = true;
+    notifyListeners();
+    await _productSub?.cancel();
+    _productSub = _productRepo.watchAllProducts().listen(
+      (items) {
+        _allProducts = items;
+        _isLoading = false;
+        _applyFilters();
+      },
+      onError: (Object e) {
+        _isLoading = false;
+        _errorMessage = 'Gagal memuat produk';
+        notifyListeners();
+      },
+    );
   }
 
   void searchProducts(String query) {
@@ -84,10 +124,9 @@ class ProductProvider extends ChangeNotifier {
     }
 
     if (_searchQuery.isNotEmpty) {
+      final q = _searchQuery.toLowerCase();
       result = result
-          .where((p) => p.productName
-              .toLowerCase()
-              .contains(_searchQuery.toLowerCase()))
+          .where((p) => p.productName.toLowerCase().contains(q))
           .toList();
     }
 
@@ -104,14 +143,18 @@ class ProductProvider extends ChangeNotifier {
   }
 
   Future<ProductModel?> getProductById(int id) async {
-    return await _productRepo.getProductById(id);
+    for (final p in _allProducts) {
+      if (p.productId == id) return p;
+    }
+    return null;
   }
+
+  Future<ProductModel?> getProductByDocId(String docId) =>
+      _productRepo.getProductByDocId(docId);
 
   Future<bool> addProduct(ProductModel product, int initialStock) async {
     try {
-      final productId = await _productRepo.createProduct(product);
-      await _productRepo.insertStock(productId, initialStock);
-      await loadAdminProducts();
+      await _productRepo.createProduct(product, initialStock);
       return true;
     } catch (e) {
       _errorMessage = 'Gagal menambah produk: $e';
@@ -122,8 +165,28 @@ class ProductProvider extends ChangeNotifier {
 
   Future<bool> deleteProduct(int productId) async {
     try {
-      await _productRepo.deleteProduct(productId);
-      await loadAdminProducts();
+      ProductModel? target;
+      for (final p in _allProducts) {
+        if (p.productId == productId) target = p;
+      }
+      if (target?.docId != null) {
+        await _productRepo.deleteProductFirestore(target!.docId!);
+      }
+      await _productRepo.mirrorDeleteProduct(productId);
+      return true;
+    } catch (e) {
+      _errorMessage = 'Gagal menghapus produk: $e';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> deleteProductByDocId(String docId, int? productId) async {
+    try {
+      await _productRepo.deleteProductFirestore(docId);
+      if (productId != null) {
+        await _productRepo.mirrorDeleteProduct(productId);
+      }
       return true;
     } catch (e) {
       _errorMessage = 'Gagal menghapus produk: $e';
@@ -134,8 +197,8 @@ class ProductProvider extends ChangeNotifier {
 
   Future<bool> updateProduct(ProductModel product) async {
     try {
-      await _productRepo.updateProduct(product);
-      await loadAdminProducts();
+      await _productRepo.updateProductFirestore(product);
+      await _productRepo.mirrorUpdateProduct(product);
       return true;
     } catch (e) {
       _errorMessage = 'Gagal mengupdate produk';
@@ -146,8 +209,14 @@ class ProductProvider extends ChangeNotifier {
 
   Future<bool> updateStock(int productId, int quantity) async {
     try {
-      await _productRepo.updateStock(productId, quantity);
-      await loadAdminProducts();
+      String? docId;
+      for (final p in _allProducts) {
+        if (p.productId == productId) docId = p.docId;
+      }
+      if (docId != null) {
+        await _productRepo.updateStockFirestore(docId, quantity);
+      }
+      await _productRepo.mirrorUpdateStock(productId, quantity);
       return true;
     } catch (e) {
       _errorMessage = 'Gagal mengupdate stok';
@@ -156,11 +225,18 @@ class ProductProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> toggleProductStatus(int productId, String currentStatus) async {
+  Future<bool> toggleProductStatus(
+      int productId, String currentStatus) async {
     try {
       final newStatus = currentStatus == 'active' ? 'inactive' : 'active';
-      await _productRepo.updateProductStatus(productId, newStatus);
-      await loadAdminProducts();
+      String? docId;
+      for (final p in _allProducts) {
+        if (p.productId == productId) docId = p.docId;
+      }
+      if (docId != null) {
+        await _productRepo.updateStatusFirestore(docId, newStatus);
+      }
+      await _productRepo.mirrorUpdateStatus(productId, newStatus);
       return true;
     } catch (e) {
       _errorMessage = 'Gagal mengubah status produk';
@@ -169,8 +245,10 @@ class ProductProvider extends ChangeNotifier {
     }
   }
 
-  void _setLoading(bool value) {
-    _isLoading = value;
-    notifyListeners();
+  @override
+  void dispose() {
+    _productSub?.cancel();
+    _categorySub?.cancel();
+    super.dispose();
   }
 }

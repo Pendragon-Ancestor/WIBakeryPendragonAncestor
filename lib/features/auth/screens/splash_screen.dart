@@ -34,7 +34,13 @@ class _SplashScreenState extends State<SplashScreen>
   Future<void> _navigate() async {
     await Future.delayed(const Duration(seconds: 2));
     if (!mounted) return;
+    // Pertemuan 12: keputusan halaman menunggu authStateChanges selesai
+    // memuat profil + role, bukan tebakan dari cache lokal.
     final auth = context.read<AuthProvider>();
+    for (var i = 0; i < 30 && !auth.isAuthReady; i++) {
+      await Future.delayed(const Duration(milliseconds: 100));
+      if (!mounted) return;
+    }
     if (auth.isLoggedIn) {
       Navigator.pushReplacementNamed(
         context,

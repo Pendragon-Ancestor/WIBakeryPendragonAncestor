@@ -1,7 +1,16 @@
 🔑 Akun Demo Bawaan (Seed Data)
 
+Sama untuk login lama (SQLite) dan login Firebase Emulator (Pertemuan 11-12).
+Akun Firebase hanya ada SETELAH emulator dijalankan dan seed dijalankan:
+  firebase emulators:start --only firestore,auth,hosting,ui
+  python scripts/seed_firebase_emulator.py
+
 Role	Email	Password
 
 Admin Bakery	admin@wibbakery.com	admin123
 
 Customer Demo	fanduy@gmail.com	customer123
+
+Promosi customer -> admin (hanya di emulator):
+Emulator UI http://localhost:4000 -> Firestore -> users/{uid customer}
+-> ubah field role menjadi "admin", lalu login ulang.
