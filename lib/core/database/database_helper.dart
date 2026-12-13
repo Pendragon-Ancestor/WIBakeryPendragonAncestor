@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
@@ -9,7 +10,16 @@ class DatabaseHelper {
 
   DatabaseHelper._privateConstructor();
 
+  /// ponytail: sqflite tidak tersedia di web. Di web database selalu
+  /// null dan semua pemanggil lokal wajib menoleransi itu (Firestore
+  /// jadi sumber data web). Upgrade path: sqflite_common_ffi_web
+  /// bila cart/checkout lokal memang dibutuhkan di browser.
+  bool get isWebUnsupported => kIsWeb;
+
   Future<Database> get database async {
+    if (kIsWeb) {
+      throw StateError('SQLite tidak tersedia di web');
+    }
     if (_database != null) return _database!;
     _database = await _initDatabase();
     return _database!;

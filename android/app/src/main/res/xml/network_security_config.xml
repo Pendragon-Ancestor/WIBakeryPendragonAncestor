@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ponytail: izinkan HTTP HANYA ke host emulator lokal (10.0.2.2 = host
+     Windows dari Android Emulator) supaya Firestore/Auth emulator jalan.
+     Domain produksi tetap HTTPS. Upgrade: hapus file ini + baris
+     networkSecurityConfig di manifest saat pindah ke project cloud. -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">10.0.2.2</domain>
+    </domain-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

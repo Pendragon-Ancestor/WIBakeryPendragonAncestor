@@ -52,8 +52,14 @@ void main() async {
     DeviceOrientation.portraitDown,
   ]);
 
-  // Initialize database
-  await DatabaseHelper.instance.database;
+  // Initialize database (hanya mobile/desktop; web pakai Firestore)
+  if (!kIsWeb) {
+    try {
+      await DatabaseHelper.instance.database;
+    } catch (_) {
+      // DB lokal gagal: app tetap jalan, fitur lokal nonaktif.
+    }
+  }
 
   runApp(const WIBBakeryApp());
 }
