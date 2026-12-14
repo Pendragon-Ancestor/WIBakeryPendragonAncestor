@@ -1168,6 +1168,14 @@ menulis secara asinkron dengan `await` setelah input `trim()` dan validasi:
 Bukti P11: dokumen yang ditambah dari form admin terlihat langsung di
 **Emulator UI port 4000 → Firestore → products**.
 
+| ![Firestore products](docs/screenshots/06_emulator_firestore_products.png) | ![Auth users](docs/screenshots/07_emulator_auth_users.png) |
+|---|---|
+| Emulator UI → Firestore → `products/{id}` (8 dokumen, field `product_name`, `price`, `status`, `stock` lengkap). | Emulator UI → Authentication (akun `admin@wibbakery.com` + `fanduy@gmail.com`, provider email). |
+
+| ![Users admin](docs/screenshots/08_emulator_firestore_users_admin.png) | ![Hosting admin](docs/screenshots/09_hosting_login_admin.png) |
+|---|---|
+| Emulator UI → Firestore → `users/{uid}` profil admin, `role: "admin"`. | Aplikasi web hosting emulator `:5000` — login admin berhasil, masuk panel admin. |
+
 ---
 
 ## 18. Pertemuan 12 — Autentikasi Firebase, Security Rules & Hosting
@@ -1243,6 +1251,12 @@ firebase emulators:start --only hosting   # http://localhost:5000
 rewrite SPA ke `/index.html`. Distribusi lain dari basis kode yang sama:
 `flutter build apk --debug` (uji Android), `flutter build appbundle`
 (Google Play), `flutter build ipa` (iOS, memerlukan macOS).
+
+Bukti hosting lokal (`:5000`, login admin nyata ke Firestore emulator):
+
+| ![Hosting admin products](docs/screenshots/10_hosting_admin_products_firestore.png) |
+|---|
+| Panel admin → Produk & Stok: 8 produk Firestore tampil real-time (nama, harga, stok, terjual) dari collection `products`. |
 
 ### 18.5 Pemenuhan rubrik P11 & P12
 
