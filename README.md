@@ -2,7 +2,7 @@
 
 > **Proyek Mata Kuliah Pemrograman Mobile — Pertemuan 9**
 > Topik: **Pengelolaan Data Asset — JSON, Model Data, dan Proses Asinkron**
-> Program Studi Teknik Informatika · Universitas Esa Unggul · Kelompok 1
+> Program Studi Teknik Informatika · Universitas Esa Unggul
 > Repositori: `Pendragon-Ancestor/WIBakeryPendragonAncestor`
 
 Aplikasi mobile pemesanan roti & kue dengan dua peran pengguna (**customer** dan **admin**),
@@ -12,8 +12,58 @@ secara asinkron dengan `rootBundle` dan ditampilkan lewat `FutureBuilder`.
 
 ---
 
+## 🚀 Cara Menjalankan Cepat (Clone Fresh / Laptop Teman)
+
+Backend lokal memakai **Firebase Emulator Suite** — tidak butuh akun
+Google, billing, maupun project cloud. Dua jalur: **browser HP**
+(lewat LAN) dan **emulator Android** di laptop.
+
+**Yang wajib terpasang (sekali saja):**
+
+| Komponen | Versi patokan | Fungsi |
+|---|---|---|
+| Flutter SDK (stable) | 3.24+ (terverifikasi 3.50.0, Dart 3.14) | Build web/APK |
+| Node.js LTS | 20+ (terverifikasi 26.x) | `firebase-tools` + seed Node |
+| firebase-tools | 13+ (terverifikasi 15.38.1) | `firebase emulators:start` |
+| Java JDK 17+ | JBR Android Studio atau JDK sistem | Emulator Suite (Firestore) |
+| Python 3 | opsional | Hanya jika pakai seed `.py`; seed `.mjs` tidak butuh Python |
+| Android SDK + emulator | hanya jalur emulator Android | AVD apa pun, contoh `wib_pixel` |
+
+Pasang firebase-tools sekali: `npm install -g firebase-tools`
+
+**Dari clone fresh ke aplikasi tampil:**
+
+```bash
+git clone https://github.com/Pendragon-Ancestor/WIBakeryPendragonAncestor.git
+cd WIBakeryPendragonAncestor
+flutter pub get
+flutter build web --release --dart-define=USE_EMULATOR=true
+```
+
+Jalur **HP lewat browser** (laptop & HP Wi-Fi sama):
+
+1. Double-click `MULAI_DEMO.bat` — emulator menyala, data demo ter-seed,
+   URL HP dicetak (IP LAN otomatis).
+2. Buka URL itu di browser HP, login:
+   `fanduy@gmail.com` / `customer123` (customer) atau
+   `admin@wibbakery.com` / `admin123` (admin).
+
+Jalur **emulator Android** (laptop):
+
+```bash
+firebase emulators:start --only firestore,auth,hosting,ui   # terminal 1, biarkan terbuka
+node scripts/seed_firebase_emulator.mjs                      # terminal 2
+flutter emulators --launch <avd-kamu>                        # atau buat AVD di Android Studio
+flutter run                                                  # debug = otomatis ke emulator (10.0.2.2)
+```
+
+Detail lengkap + troubleshooting: [§19](#19-mulai-dari-nol--cara-menjalankan-proyek-lan--presentasi).
+
+---
+
 ## Daftar Isi
 
+0. [🚀 Cara Menjalankan Cepat (Clone Fresh / Laptop Teman)](#-cara-menjalankan-cepat-clone-fresh--laptop-teman)
 1. [Ringkasan Proyek](#1-ringkasan-proyek)
 2. [Status Verifikasi (Hasil Eksekusi Nyata)](#2-status-verifikasi-hasil-eksekusi-nyata)
 3. [Apa yang Baru di Pertemuan 9 (JSON, Model Data, Proses Asinkron)](#3-apa-yang-baru-di-pertemuan-9-json-model-data-proses-asinkron)
@@ -1280,6 +1330,14 @@ rules teruji emulator (15%), build web + hosting lokal (15%).
    (Firestore + Hosting) → ganti `useFirestoreEmulator` hanya saat debug.
 3. Seed katalog web memakai `assets/data/products.json` karena SQLite
    tidak tersedia di web; seed Android memakai data SQLite yang ada.
+4. **Cart di web = memori per sesi.** SQLite selalu melempar
+   `StateError` di web (`database_helper.dart`), jadi di web
+   `CartProvider` memakai jalur memori (`useMemory ?? kIsWeb`):
+   tambah/kurangi/hapus item bekerja penuh selama sesi, tetapi isi
+   keranjang hilang saat refresh, logout, atau pindah akun. Di
+   Android cart tetap persisten di SQLite seperti semula. Upgrade
+   path: cart per-user di Firestore (`carts/{uid}/items`) bila isi
+   keranjang harus bertahan lintas sesi.
 
 ---
 
@@ -1295,26 +1353,38 @@ rules teruji emulator (15%), build web + hosting lokal (15%).
 
 | Perangkat lunak | Fungsi |
 |---|---|
-| Flutter SDK | Build aplikasi (`flutter build`, `flutter analyze`) |
-| Android SDK + Emulator | Build APK & emulator Android `wib_pixel` |
-| Node.js | Menjalankan Firebase CLI (`firebase-tools`) |
-| Java SDK 17+ | Menjalankan Firebase Emulator Suite. Di mesin ini dipakai JBR bawaan Android Studio: `C:\Program Files\Android\Android Studio\jbr` |
+| Flutter SDK (stable) 3.24+ — terverifikasi 3.50.0, Dart 3.14 | Build aplikasi (`flutter build web/apk`, `flutter analyze`, `flutter test`) |
+| Node.js LTS 20+ — terverifikasi 26.x | Menjalankan Firebase CLI (`firebase-tools`) + seed `scripts/seed_firebase_emulator.mjs` |
+| firebase-tools 13+ — terverifikasi 15.38.1 (`npm install -g firebase-tools`) | `firebase emulators:start` |
+| Java JDK 17+ | Menjalankan Firebase Emulator Suite (Firestore). Boleh JBR bawaan Android Studio (`C:\Program Files\Android\Android Studio\jbr`) atau JDK sistem; set `JAVA_HOME` bila `java` tidak di PATH |
+| Android SDK + emulator | Hanya jalur emulator Android. AVD apa pun bisa (contoh di mesin ini `wib_pixel`); buat via Android Studio → Device Manager bila belum ada |
+| Python 3 (opsional) | Hanya untuk seed alternatif `scripts/seed_firebase_emulator.py`; seed Node (`.mjs`) tidak butuh Python |
 
 ### 19.2 Urutan menjalankan (setiap kali presentasi)
 
 Buka terminal (Git Bash / PowerShell) di folder proyek:
 
 ```
-C:\Users\Velgrynd\Documents\Projek Buat Presetasi Besok\WIBakeryPendragonAncestor
+C:\Users\Velgrynd\Documents\Projek\WIBakeryPendragonAncestor
 ```
+
+**Cara cepat (sekali klik):** double-click `MULAI_DEMO.bat` di folder
+proyek. Script `scripts/mulai-demo.ps1` menyalakan emulator di jendela
+baru, menunggu siap, menjalankan seed, lalu mencetak URL HP (IP LAN
+ditemukan otomatis). Langkah 1–4 di bawah adalah versi manualnya.
 
 **Langkah 1 — Nyalakan emulator Firebase** (jendela terminal ini dibiarkan terbuka):
 
+Di folder proyek ini (sesuaikan path-nya di mesin kamu):
+
 ```bash
-export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
+export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"   # hanya bila java tidak ada di PATH
 export PATH="$JAVA_HOME/bin:$PATH"
 firebase emulators:start --only firestore,auth,hosting,ui
 ```
+
+Di mesin tanpa Android Studio, JDK sistem cukup: pastikan `java -version`
+menjawab 17+ lalu lewati dua baris `JAVA_HOME` di atas.
 
 Tunggu tulisan `All emulators ready!`. Port: UI **4000**, Hosting **5000**,
 Firestore **8080**, Auth **9099**. Semua sudah bind `0.0.0.0`
@@ -1323,8 +1393,10 @@ Firestore **8080**, Auth **9099**. Semua sudah bind `0.0.0.0`
 **Langkah 2 — Isi data demo** (terminal kedua; aman dijalankan ulang):
 
 ```bash
-python scripts/seed_firebase_emulator.py
+node scripts/seed_firebase_emulator.mjs
 ```
+
+(Versi Python setara: `python scripts/seed_firebase_emulator.py`.)
 
 Hasil yang diharapkan:
 
@@ -1365,12 +1437,12 @@ dibuang compiler, dan HP menembak project cloud placeholder
 **Langkah 5 (opsional) — Emulator Android native:**
 
 ```bash
-export PATH="/c/Users/Velgrynd/AppData/Local/Android/Sdk/platform-tools:$PATH"
-"C:/Users/Velgrynd/AppData/Local/Android/Sdk/emulator/emulator.exe" -avd wib_pixel -no-snapshot-load -gpu swiftshader_indirect -port 5554
-flutter build apk --debug
-adb -s emulator-5554 install -r build/app/outputs/flutter-apk/app-debug.apk
-flutter run -d emulator-5554   # atau launch dari ikon aplikasi
+flutter emulators --launch <avd-kamu>        # contoh mesin ini: wib_pixel
+flutter run                                  # debug otomatis ke 10.0.2.2 (lib/main.dart)
 ```
+
+Alternatif manual (emulator.exe + adb langsung) juga bisa; intinya app
+debug selalu diarahkan ke host `10.0.2.2` = laptop kamu dari dalam emulator.
 
 Di Android Emulator host Firebase adalah `10.0.2.2`; cleartext HTTP
 ke host itu diizinkan khusus lewat
@@ -1388,6 +1460,10 @@ ke host itu diizinkan khusus lewat
 | Port sudah dipakai | Proses emulator lama masih hidup. Ambil PID dari `netstat -ano \| grep LISTENING \| grep ":8080 "` lalu `taskkill /F /PID <pid>` (di Git Bash pakai single-slash `/F /PID`) |
 | `Cleartext HTTP traffic ... not permitted` di Android | `network_security_config.xml` belum terpasang di APK. Rebuild APK |
 | Halaman web putih | SQLite dibuka di web. Helper sudah dilempar-guard `kIsWeb`; pastikan build terbaru (`lib/main.dart` skip init DB di web) |
+| Keranjang selalu kosong / tombol +− tidak bereaksi (web) | Build lama sebelum fix cart memori (§18.6 poin 4). Rebuild: `flutter build web --release --dart-define=USE_EMULATOR=true`, lalu buka dengan cache-buster `?v=cartfix` |
+| `firebase` / `flutter` / `java` tidak dikenali di laptop teman | PATH belum diset. Cek: `flutter doctor`, `node -v`, `npm i -g firebase-tools`, `java -version` (17+) |
+| `java` tidak ada, Android Studio ada | Pakai JBR: set `JAVA_HOME` ke `C:\Program Files\Android\Android Studio\jbr` (persis Langkah 1) |
+| Build web baru tapi login tetap gagal | Cache browser HP lama. Rebuild dengan flag, buka URL + `?v=segar`, atau hard-refresh |
 
 ### 19.4 Batas jujur jalur ini
 

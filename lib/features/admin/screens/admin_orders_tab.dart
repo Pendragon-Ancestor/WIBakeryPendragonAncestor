@@ -88,7 +88,8 @@ class _AdminOrdersTabState extends State<AdminOrdersTab> {
                 onTap: () async {
                   Navigator.pop(context);
                   final ok = await provider.updateOrderStatus(
-                    order.orderId!,
+                    // ponytail: web pakai docId Firestore, Android int SQLite.
+                    order.firebaseDocId ?? order.orderId!,
                     nextStatus,
                     statusDesc,
                   );
@@ -149,7 +150,7 @@ class _AdminOrdersTabState extends State<AdminOrdersTab> {
             onPressed: () async {
               Navigator.pop(context);
               final ok = await context.read<OrderProvider>().updateOrderStatus(
-                    order.orderId!,
+                    order.firebaseDocId ?? order.orderId!,
                     'cancelled',
                     'Pesanan dibatalkan oleh pihak admin bakery',
                   );
@@ -312,7 +313,8 @@ class _AdminOrdersTabState extends State<AdminOrdersTab> {
                           Navigator.pushNamed(
                             context,
                             AppRouter.orderDetail,
-                            arguments: order.orderId,
+                            arguments:
+                                order.firebaseDocId ?? order.orderId ?? '',
                           );
                         },
                         child: Padding(

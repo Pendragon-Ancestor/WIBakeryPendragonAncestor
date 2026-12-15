@@ -398,11 +398,13 @@ class _AddToCartSheetState extends State<_AddToCartSheet> {
     if (auth.currentUser == null) return;
 
     await context.read<CartProvider>().addToCart(
-          userId: auth.currentUser!.userId!,
+          userId: auth.currentUser!.userId ?? 0,
           productId: widget.product.productId!,
           price: widget.product.price,
           quantity: _quantity,
           note: _noteController.text.isEmpty ? null : _noteController.text,
+          productName: widget.product.productName,
+          productImage: widget.product.image,
         );
 
     if (mounted) {

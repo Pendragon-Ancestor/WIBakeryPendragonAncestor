@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
@@ -112,8 +113,21 @@ class OrderRepository {
   }
 }
 
+/// ponytail: di web SQLite selalu gagal, jadi pesanan web ditulis ke
+/// Firestore orders/{docId} + subcollection items — rules sudah
+/// mengizinkan pemilik (userId == uid) buat/baca. User web dari
+/// Firestore disimpan di [OrderModel.firebaseDocId]; layar detail
+/// menerima String docId atau int orderId lama. Android tetap SQLite.
+/// Upgrade path: samakan cart+orders ke Firestore di semua platform.
 class OrderProvider extends ChangeNotifier {
   final OrderRepository _orderRepo = OrderRepository();
+  final FirebaseFirestore _firestore;
+
+  final bool _useFirestore;
+
+  OrderProvider({FirebaseFirestore? firestore, bool? useFirestore})
+      : _firestore = firestore ?? FirebaseFirestore.instance,
+        _useFirestore = useFirestore ?? kIsWeb;
 
   List<OrderModel> _userOrders = [];
   List<OrderModel> _allOrders = [];
@@ -131,12 +145,70 @@ class OrderProvider extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   String? get successMessage => _successMessage;
 
-  Future<void> loadUserOrders(int userId) async {
+  CollectionReference<Map<String, dynamic>> get _ordersCol =>
+      _firestore.collection('orders');
+
+  Future<List<OrderDetailModel>> _firestoreItems(String docId) async {
+    final snap = await _ordersCol.doc(docId).collection('items').get();
+    return snap.docs.map((d) {
+      final data = d.data();
+      return OrderDetailModel(
+        orderId: 0,
+        productId: (data['product_id'] as num?)?.toInt() ?? 0,
+        quantity: (data['quantity'] as num?)?.toInt() ?? 0,
+        price: (data['price'] as num?)?.toDouble() ?? 0,
+        subtotal: (data['subtotal'] as num?)?.toDouble() ?? 0,
+        note: data['note'] as String?,
+        productName: data['product_name'] as String?,
+        productImage: data['image'] as String?,
+      );
+    }).toList();
+  }
+
+  Future<void> loadUserOrders(int userId, {String? firebaseUserId}) async {
     _setLoading(true);
     try {
-      _userOrders = await _orderRepo.getOrdersByUserId(userId);
+      if (_useFirestore) {
+        final uid = firebaseUserId;
+        if (uid == null || uid.isEmpty) {
+          _userOrders = [];
+        } else {
+          final snap = await _ordersCol
+              .where('userId', isEqualTo: uid)
+              .orderBy('order_date', descending: true)
+              .get();
+          _userOrders = [];
+          for (final doc in snap.docs) {
+            final items = await _firestoreItems(doc.id);
+            _userOrders.add(OrderModel.fromFirestore(doc.id, doc.data(),
+                items: items));
+          }
+        }
+      } else {
+        _userOrders = await _orderRepo.getOrdersByUserId(userId);
+      }
     } catch (e) {
-      _errorMessage = 'Gagal memuat pesanan';
+      // Fallback tanpa index: query sederhana lalu urutkan di memori.
+      if (_useFirestore && firebaseUserId != null) {
+        try {
+          final snap = await _ordersCol
+              .where('userId', isEqualTo: firebaseUserId)
+              .get();
+          _userOrders = [];
+          for (final doc in snap.docs) {
+            final items = await _firestoreItems(doc.id);
+            _userOrders.add(OrderModel.fromFirestore(doc.id, doc.data(),
+                items: items));
+          }
+          _userOrders.sort(
+              (a, b) => b.orderDate.compareTo(a.orderDate));
+          _errorMessage = null;
+        } catch (_) {
+          _errorMessage = 'Gagal memuat pesanan';
+        }
+      } else {
+        _errorMessage = 'Gagal memuat pesanan';
+      }
     }
     _setLoading(false);
   }
@@ -144,24 +216,65 @@ class OrderProvider extends ChangeNotifier {
   Future<void> loadAllOrders() async {
     _setLoading(true);
     try {
-      _allOrders = await _orderRepo.getAllOrders();
+      if (_useFirestore) {
+        final snap = await _ordersCol
+            .orderBy('order_date', descending: true)
+            .get();
+        _allOrders = [];
+        for (final doc in snap.docs) {
+          final items = await _firestoreItems(doc.id);
+          _allOrders.add(OrderModel.fromFirestore(doc.id, doc.data(),
+              items: items));
+        }
+      } else {
+        _allOrders = await _orderRepo.getAllOrders();
+      }
     } catch (e) {
       _errorMessage = 'Gagal memuat pesanan';
     }
     _setLoading(false);
   }
 
-  Future<void> loadOrderById(int orderId) async {
+  Future<void> loadOrderById(Object orderKey) async {
     _setLoading(true);
     try {
-      _currentOrder = await _orderRepo.getOrderById(orderId);
-      if (_currentOrder != null) {
-        _statusHistory = await _orderRepo.getStatusHistory(orderId);
+      if (_useFirestore && orderKey is String) {
+        final doc = await _ordersCol.doc(orderKey).get();
+        if (!doc.exists) {
+          _currentOrder = null;
+          _statusHistory = [];
+        } else {
+          final data = doc.data()!;
+          final items = await _firestoreItems(doc.id);
+          _currentOrder =
+              OrderModel.fromFirestore(doc.id, data, items: items);
+          _statusHistory = _historyFromData(data);
+        }
+      } else if (orderKey is int) {
+        _currentOrder = await _orderRepo.getOrderById(orderKey);
+        if (_currentOrder != null) {
+          _statusHistory = await _orderRepo.getStatusHistory(orderKey);
+        }
       }
     } catch (e) {
       _errorMessage = 'Gagal memuat detail pesanan';
     }
     _setLoading(false);
+  }
+
+  List<OrderStatusHistory> _historyFromData(Map<String, dynamic> data) {
+    final raw = data['status_history'];
+    if (raw is! List) return [];
+    return raw
+        .whereType<Map>()
+        .map((m) => OrderStatusHistory(
+              orderId: 0,
+              status: m['status']?.toString() ?? '',
+              description: m['description']?.toString(),
+              createdAt: m['created_at']?.toString() ??
+                  DateTime.now().toIso8601String(),
+            ))
+        .toList();
   }
 
   Future<bool> createOrder({
@@ -174,15 +287,92 @@ class OrderProvider extends ChangeNotifier {
     required String? promoCode,
     required String paymentMethod,
     String? note,
+    String? firebaseUserId,
+    String? userName,
   }) async {
     _setLoading(true);
     _errorMessage = null;
 
     try {
       final uuid = const Uuid().v4().substring(0, 8).toUpperCase();
-      final orderNumber = 'WIB-${DateTime.now().millisecondsSinceEpoch ~/ 1000}-$uuid';
+      final orderNumber =
+          'WIB-${DateTime.now().millisecondsSinceEpoch ~/ 1000}-$uuid';
       final totalPrice = subtotal - discount + shippingCost;
       final now = DateTime.now().toIso8601String();
+
+      if (_useFirestore) {
+        final uid = firebaseUserId;
+        if (uid == null || uid.isEmpty) {
+          _errorMessage = 'Sesi login berakhir. Silakan login ulang.';
+          _setLoading(false);
+          return false;
+        }
+        final order = OrderModel(
+          userId: 0,
+          userName: userName,
+          orderNumber: orderNumber,
+          subtotal: subtotal,
+          discount: discount,
+          shippingCost: shippingCost,
+          totalPrice: totalPrice,
+          promoCode: promoCode,
+          status: 'pending',
+          orderDate: now,
+          note: note,
+        );
+        final ref = _ordersCol.doc();
+        final batch = _firestore.batch();
+        batch.set(
+          ref,
+          order.toFirestore(
+            firebaseUserId: uid,
+            paymentMethod: paymentMethod,
+            paymentStatus: 'pending',
+          ),
+        );
+        for (final item in cartItems) {
+          batch.set(ref.collection('items').doc(), {
+            'product_id': item.productId,
+            'product_name': item.productName,
+            'image': item.productImage,
+            'quantity': item.quantity,
+            'price': item.price,
+            'subtotal': item.subtotal,
+            'note': item.note,
+          });
+        }
+        await batch.commit();
+        _currentOrder = OrderModel(
+          firebaseDocId: ref.id,
+          userId: 0,
+          userName: userName,
+          orderNumber: orderNumber,
+          subtotal: subtotal,
+          discount: discount,
+          shippingCost: shippingCost,
+          totalPrice: totalPrice,
+          promoCode: promoCode,
+          status: 'pending',
+          orderDate: now,
+          note: note,
+          items: cartItems
+              .map((e) => OrderDetailModel(
+                    orderId: 0,
+                    productId: e.productId,
+                    quantity: e.quantity,
+                    price: e.price,
+                    subtotal: e.subtotal,
+                    note: e.note,
+                    productName: e.productName,
+                    productImage: e.productImage,
+                  ))
+              .toList(),
+        );
+        _userOrders = [_currentOrder!, ..._userOrders];
+        _successMessage = 'Pesanan berhasil dibuat!';
+        _setLoading(false);
+        return true;
+      }
 
       final order = OrderModel(
         userId: userId,
@@ -273,19 +463,33 @@ class OrderProvider extends ChangeNotifier {
   }
 
   Future<bool> updateOrderStatus(
-      int orderId, String newStatus, String description) async {
+      dynamic orderKey, String newStatus, String description) async {
     _setLoading(true);
     try {
-      await _orderRepo.updateOrderStatus(orderId, newStatus);
-      final now = DateTime.now().toIso8601String();
-      await _orderRepo.insertStatusHistory(OrderStatusHistory(
-        orderId: orderId,
-        status: newStatus,
-        description: description,
-        createdAt: now,
-      ));
-
-      await loadAllOrders();
+      if (_useFirestore && orderKey is String) {
+        final now = DateTime.now().toIso8601String();
+        await _ordersCol.doc(orderKey).update({
+          'status': newStatus,
+          'status_history': FieldValue.arrayUnion([
+            {
+              'status': newStatus,
+              'description': description,
+              'created_at': now,
+            },
+          ]),
+        });
+        await loadAllOrders();
+      } else if (orderKey is int) {
+        await _orderRepo.updateOrderStatus(orderKey, newStatus);
+        final now = DateTime.now().toIso8601String();
+        await _orderRepo.insertStatusHistory(OrderStatusHistory(
+          orderId: orderKey,
+          status: newStatus,
+          description: description,
+          createdAt: now,
+        ));
+        await loadAllOrders();
+      }
       _successMessage = 'Status pesanan diupdate';
       _setLoading(false);
       return true;

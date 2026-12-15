@@ -6,7 +6,8 @@ import '../../../core/models/order_model.dart';
 import '../../../core/widgets/bakery_image.dart';
 
 class OrderDetailScreen extends StatefulWidget {
-  final int orderId;
+  /// int = orderId SQLite (Android lama); String = docId Firestore (web).
+  final Object orderId;
 
   const OrderDetailScreen({super.key, required this.orderId});
 

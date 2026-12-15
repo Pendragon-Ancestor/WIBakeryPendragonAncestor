@@ -61,7 +61,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
 
     final success = await orderProvider.createOrder(
-      userId: auth.currentUser!.userId!,
+      // ponytail: web tidak punya userId SQLite (selalu null) — kirim 0
+      // dan uid Firebase; Android tetap pakai userId SQLite seperti semula.
+      userId: auth.currentUser!.userId ?? 0,
+      firebaseUserId: auth.currentUser!.firebaseUid ?? auth.uid,
+      userName: auth.currentUser!.name,
       addressId: 1, // Default address
       cartItems: cart.items,
       subtotal: cart.subtotal,

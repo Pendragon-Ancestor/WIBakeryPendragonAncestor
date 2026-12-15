@@ -39,11 +39,14 @@ class _MainScreenState extends State<MainScreen> {
     final auth = context.read<AuthProvider>();
     if (auth.currentUser == null) return;
 
-    final userId = auth.currentUser!.userId!;
+    final userId = auth.currentUser!.userId ?? 0;
     await Future.wait([
       context.read<ProductProvider>().loadAll(),
       context.read<CartProvider>().loadCart(userId),
-      context.read<OrderProvider>().loadUserOrders(userId),
+      context.read<OrderProvider>().loadUserOrders(
+            userId,
+            firebaseUserId: auth.currentUser!.firebaseUid ?? auth.uid,
+          ),
     ]);
   }
 

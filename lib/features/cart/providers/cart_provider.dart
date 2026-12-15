@@ -116,6 +116,15 @@ class CartRepository {
 class CartProvider extends ChangeNotifier {
   final CartRepository _cartRepo = CartRepository();
 
+  /// ponytail: di web SQLite dibuang DatabaseHelper (StateError), jadi
+  /// cart web disimpan di memori per sesi — hilang saat refresh/logout.
+  /// Upgrade path: cart per-user di Firestore (carts/{uid}/items) bila
+  /// data harus persisten lintas sesi. Native tetap SQLite seperti semula.
+  final bool _useMemory;
+  int _nextLocalDetailId = 1;
+
+  CartProvider({bool? useMemory}) : _useMemory = useMemory ?? kIsWeb;
+
   CartModel? _cart;
   bool _isLoading = false;
   String? _errorMessage;
@@ -127,7 +136,27 @@ class CartProvider extends ChangeNotifier {
   double get subtotal => _cart?.subtotal ?? 0;
   List<CartDetailModel> get items => _cart?.items ?? [];
 
+  void _setMemoryItems(List<CartDetailModel> items) {
+    _cart = CartModel(
+      cartId: 0,
+      userId: _cart!.userId,
+      createdAt: _cart!.createdAt,
+      items: items,
+    );
+  }
+
   Future<void> loadCart(int userId) async {
+    if (_useMemory) {
+      _setLoading(true);
+      _cart ??= CartModel(
+        cartId: 0,
+        userId: userId,
+        createdAt: DateTime.now().toIso8601String(),
+        items: [],
+      );
+      _setLoading(false);
+      return;
+    }
     _setLoading(true);
     try {
       _cart = await _cartRepo.getCartByUserId(userId);
@@ -152,7 +181,43 @@ class CartProvider extends ChangeNotifier {
     required double price,
     required int quantity,
     String? note,
+    String? productName,
+    String? productImage,
   }) async {
+    if (_useMemory) {
+      if (_cart == null) await loadCart(userId);
+      final items = [..._cart!.items];
+      final idx = items.indexWhere((e) => e.productId == productId);
+      if (idx >= 0) {
+        final it = items[idx];
+        items[idx] = CartDetailModel(
+          cartDetailId: it.cartDetailId,
+          cartId: 0,
+          productId: productId,
+          quantity: it.quantity + quantity,
+          note: note ?? it.note,
+          price: price,
+          productName: it.productName ?? productName,
+          productImage: it.productImage ?? productImage,
+          stock: it.stock,
+        );
+      } else {
+        items.add(CartDetailModel(
+          cartDetailId: _nextLocalDetailId++,
+          cartId: 0,
+          productId: productId,
+          quantity: quantity,
+          note: note,
+          price: price,
+          productName: productName,
+          productImage: productImage,
+        ));
+      }
+      _setMemoryItems(items);
+      _errorMessage = null;
+      notifyListeners();
+      return;
+    }
     try {
       if (_cart == null) await loadCart(userId);
       await _cartRepo.addOrUpdateItem(
@@ -165,6 +230,33 @@ class CartProvider extends ChangeNotifier {
   }
 
   Future<void> updateQuantity(int cartDetailId, int quantity) async {
+    if (_useMemory) {
+      if (_cart == null) return;
+      final items = [..._cart!.items];
+      final idx =
+          items.indexWhere((e) => e.cartDetailId == cartDetailId);
+      if (idx < 0) return;
+      if (quantity <= 0) {
+        items.removeAt(idx);
+      } else {
+        final it = items[idx];
+        items[idx] = CartDetailModel(
+          cartDetailId: it.cartDetailId,
+          cartId: 0,
+          productId: it.productId,
+          quantity: quantity,
+          note: it.note,
+          price: it.price,
+          productName: it.productName,
+          productImage: it.productImage,
+          stock: it.stock,
+        );
+      }
+      _setMemoryItems(items);
+      _errorMessage = null;
+      notifyListeners();
+      return;
+    }
     try {
       await _cartRepo.updateItemQuantity(cartDetailId, quantity);
       await _refreshCart();
@@ -175,6 +267,14 @@ class CartProvider extends ChangeNotifier {
   }
 
   Future<void> removeItem(int cartDetailId) async {
+    if (_useMemory) {
+      if (_cart == null) return;
+      _setMemoryItems(
+          _cart!.items.where((e) => e.cartDetailId != cartDetailId).toList());
+      _errorMessage = null;
+      notifyListeners();
+      return;
+    }
     try {
       await _cartRepo.removeItem(cartDetailId);
       await _refreshCart();
@@ -185,6 +285,12 @@ class CartProvider extends ChangeNotifier {
   }
 
   Future<void> clearCart() async {
+    if (_useMemory) {
+      if (_cart != null) _setMemoryItems([]);
+      _errorMessage = null;
+      notifyListeners();
+      return;
+    }
     try {
       if (_cart?.cartId != null) {
         await _cartRepo.clearCart(_cart!.cartId!);
@@ -212,6 +318,7 @@ class CartProvider extends ChangeNotifier {
     _cart = null;
     _isLoading = false;
     _errorMessage = null;
+    _nextLocalDetailId = 1;
     notifyListeners();
   }
 }

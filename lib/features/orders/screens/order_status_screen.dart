@@ -47,9 +47,11 @@ class OrderStatusScreen extends StatelessWidget {
                     onPressed: () {
                       final auth = context.read<AuthProvider>();
                       if (auth.currentUser != null) {
-                        context
-                            .read<OrderProvider>()
-                            .loadUserOrders(auth.currentUser!.userId!);
+                        context.read<OrderProvider>().loadUserOrders(
+                              auth.currentUser!.userId ?? 0,
+                              firebaseUserId:
+                                  auth.currentUser!.firebaseUid ?? auth.uid,
+                            );
                       }
                     },
                     icon: const Icon(Icons.refresh, color: AppColors.primary),
@@ -190,11 +192,14 @@ class _OrderCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final statusColor = _getStatusColor(order.status);
 
+    final ref = order.firebaseDocId != null
+        ? order.firebaseDocId!
+        : (order.orderId ?? '');
     return GestureDetector(
       onTap: () => Navigator.pushNamed(
         context,
         AppRouter.orderDetail,
-        arguments: order.orderId,
+        arguments: ref,
       ),
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),

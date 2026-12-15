@@ -79,9 +79,9 @@ class AppRouter {
 
       case orderDetail:
         final arguments = settings.arguments;
-        if (arguments is int) {
+        if (arguments is int || arguments is String) {
           return _buildRoute(
-            (_) => OrderDetailScreen(orderId: arguments),
+            (_) => OrderDetailScreen(orderId: arguments as Object),
             settings,
           );
         }
@@ -89,7 +89,7 @@ class AppRouter {
           (_) => const _RouteErrorScreen(
             title: 'Data pesanan tidak ditemukan',
             message:
-                'Route /order-detail membutuhkan argument berupa int (orderId).',
+                'Route /order-detail membutuhkan argument berupa int (orderId) atau String (docId Firestore).',
           ),
           settings,
         );

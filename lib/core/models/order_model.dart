@@ -51,6 +51,9 @@ class OrderDetailModel {
 
 class OrderModel {
   final int? orderId;
+
+  /// ID dokumen Firestore (web). Null untuk data SQLite/Android lama.
+  final String? firebaseDocId;
   final int userId;
   final int? addressId;
   final String orderNumber;
@@ -69,6 +72,7 @@ class OrderModel {
 
   const OrderModel({
     this.orderId,
+    this.firebaseDocId,
     required this.userId,
     this.addressId,
     required this.orderNumber,
@@ -104,6 +108,63 @@ class OrderModel {
       addressDetail: map['address_detail'] as String?,
       items: items ?? [],
     );
+  }
+
+  /// Baca dokumen Firestore orders/{id}. userId integer lokal selalu 0
+  /// di web; identitas sebenarnya ada di field [firebaseUserId].
+  factory OrderModel.fromFirestore(
+    String docId,
+    Map<String, dynamic> map, {
+    List<OrderDetailModel>? items,
+  }) {
+    return OrderModel(
+      firebaseDocId: docId,
+      userId: 0,
+      addressId: null,
+      orderNumber: map['order_number'] as String? ?? docId,
+      subtotal: (map['subtotal'] as num?)?.toDouble() ?? 0,
+      discount: (map['discount'] as num?)?.toDouble() ?? 0,
+      shippingCost: (map['shipping_cost'] as num?)?.toDouble() ?? 0,
+      totalPrice: (map['total_price'] as num?)?.toDouble() ?? 0,
+      promoCode: map['promo_code'] as String?,
+      status: map['status'] as String? ?? 'pending',
+      orderDate: map['order_date'] as String? ??
+          DateTime.now().toIso8601String(),
+      note: map['note'] as String?,
+      userName: map['user_name'] as String?,
+      items: items ?? [],
+    );
+  }
+
+  /// Tulis ke koleksi Firestore orders. Tanpa order_id/user_id integer
+  /// SQLite; kepemilikan memakai [firebaseUserId] (= uid Auth).
+  Map<String, dynamic> toFirestore({
+    required String firebaseUserId,
+    required String paymentMethod,
+    required String paymentStatus,
+  }) {
+    return {
+      'userId': firebaseUserId,
+      'user_name': userName,
+      'order_number': orderNumber,
+      'subtotal': subtotal,
+      'discount': discount,
+      'shipping_cost': shippingCost,
+      'total_price': totalPrice,
+      'promo_code': promoCode,
+      'status': status,
+      'order_date': orderDate,
+      'note': note,
+      'payment_method': paymentMethod,
+      'payment_status': paymentStatus,
+      'status_history': [
+        {
+          'status': status,
+          'description': 'Pesanan berhasil dibuat, menunggu konfirmasi',
+          'created_at': orderDate,
+        },
+      ],
+    };
   }
 
   Map<String, dynamic> toMap() {
